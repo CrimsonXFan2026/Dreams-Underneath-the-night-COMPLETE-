@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Oswald", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+@layer base {
+  :root {
+    --app-w: 100vw;
+    --app-w: 100dvw;
+    --app-h: 100vh;
+    --app-h: 100dvh;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #030304;
+    font-family: "IBM Plex Mono", monospace;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+}
+
+/* Force horizontal landscape automatically even if mobile OS refuses orientation.lock */
+@media (orientation: portrait) {
+  :root {
+    --app-w: 100vh;
+    --app-w: 100dvh;
+    --app-h: 100vw;
+    --app-h: 100dvw;
+  }
+
+  #root {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100dvh !important;
+    height: 100dvw !important;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: top left;
+    overflow: hidden;
+  }
+
+  .h-dvh,
+  .h-screen {
+    height: 100dvw !important;
+  }
+
+  .min-h-dvh,
+  .min-h-screen {
+    min-height: 100dvw !important;
+  }
+
+  .w-dvw,
+  .w-screen {
+    width: 100dvh !important;
+  }
+
+  .max-h-\[94dvh\] {
+    max-height: calc(100dvw * 0.94) !important;
+  }
+
+  .max-h-\[92dvh\] {
+    max-height: calc(100dvw * 0.92) !important;
+  }
+
+  .max-h-\[90dvh\],
+  .max-h-\[90vh\] {
+    max-height: calc(100dvw * 0.9) !important;
+  }
+
+  .max-h-\[88vh\] {
+    max-height: calc(100dvw * 0.88) !important;
+  }
+}
+
+/* Subtle CRT scanline texture */
+.crt-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.28) 3px,
+    rgba(0, 0, 0, 0.28) 4px
+  );
+}
+
+/* Camera VHS static grain */
+@keyframes static-shift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-2%, 1%); }
+  50% { transform: translate(1%, -2%); }
+  75% { transform: translate(-1%, 2%); }
+  100% { transform: translate(0, 0); }
+}
+
+.vhs-static {
+  background-image:
+    repeating-radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px);
+  animation: static-shift 0.22s steps(2) infinite;
+}
+
+/* Jumpscare violent screen shake */
+@keyframes jumpscare-shake {
+  0% { transform: translate(0, 0) scale(1.06); }
+  15% { transform: translate(-18px, 12px) scale(1.14) rotate(-1.5deg); }
+  30% { transform: translate(16px, -14px) scale(1.12) rotate(1.5deg); }
+  45% { transform: translate(-12px, -10px) scale(1.16) rotate(-1deg); }
+  60% { transform: translate(14px, 10px) scale(1.13) rotate(1.2deg); }
+  75% { transform: translate(-10px, 8px) scale(1.15) rotate(-0.8deg); }
+  100% { transform: translate(4px, -6px) scale(1.12) rotate(0.5deg); }
+}
+
+.animate-jumpscare {
+  animation: jumpscare-shake 0.14s steps(2) infinite;
+}
+
+/* Subtle office breath / sway while hiding or masked */
+@keyframes slow-breath {
+  0%, 100% { transform: translateY(0px) scale(1.01); }
+  50% { transform: translateY(5px) scale(1.025); }
+}
+
+.animate-breath {
+  animation: slow-breath 2.8s ease-in-out infinite;
+}
+
+/* Rapid shake for flashlight stun effect */
+@keyframes stun-jitter {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.animate-stun-jitter {
+  animation: stun-jitter 0.09s linear infinite;
+}
+
+/* Foxy urgent grate rattle */
+@keyframes grate-rattle {
+  0%, 100% { transform: translate(0, 0) scale(1.02); }
+  20% { transform: translate(-6px, 3px) scale(1.03); }
+  40% { transform: translate(7px, -4px) scale(1.02); }
+  60% { transform: translate(-5px, -2px) scale(1.03); }
+  80% { transform: translate(6px, 4px) scale(1.02); }
+}
+
+.animate-grate-rattle {
+  animation: grate-rattle 0.18s steps(2) infinite;
+}
+
+/* Clean sprite compositing onto dark office/camera scenes */
+.sprite-blend {
+  mix-blend-mode: lighten;
+}

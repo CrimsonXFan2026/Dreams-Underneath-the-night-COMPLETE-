@@ -1,0 +1,73 @@
+{
+  "bonnie": {
+    "flash": 9,
+    "walk": 10,
+    "rtwalk": 10,
+    "jump": 6
+  },
+  "freddy": {
+    "flash": 8,
+    "walk": 10,
+    "jump": 7
+  },
+  "chica": {
+    "flash": 8,
+    "walk": 9,
+    "jump": 7
+  },
+  "foxy": {
+    "flash": 8,
+    "walk": 9,
+    "jump": 7
+  },
+  "cupcake": {
+    "walk": 7,
+    "flash": 6,
+    "jump": 6
+  },
+  "fredbear": {
+    "walk": 7,
+    "flash": 5,
+    "jump": 5
+  },
+  "n_freddy": {
+    "walk": 7,
+    "flash": 5,
+    "jump": 5
+  },
+  "n_bonnie": {
+    "walk": 7,
+    "flash": 4,
+    "jump": 5
+  },
+  "spring_bonnie": {
+    "walk": 6,
+    "flash": 5,
+    "jump": 5
+  },
+  "springtrap": {
+    "walk": 7,
+    "flash": 3,
+    "jump": 5
+  },
+  "w_foxy_alt": {
+    "walk": 6,
+    "flash": 5,
+    "jump": 6
+  },
+  "w_chica_alt": {
+    "walk": 7,
+    "flash": 4,
+    "jump": 6
+  },
+  "n_chica": {
+    "walk": 7,
+    "flash": 4,
+    "jump": 6
+  },
+  "w_golden_freddy": {
+    "walk": 7,
+    "flash": 4,
+    "jump": 4
+  }
+}

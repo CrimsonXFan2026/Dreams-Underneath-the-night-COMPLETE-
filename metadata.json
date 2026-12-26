@@ -1,0 +1,6 @@
+{
+  "name": "Dreams: Underneath the night |COMPLETE|",
+  "description": "A survival horror security office game featuring cameras, flashlight stun, mask stealth, under-desk hiding, and four withered animatronics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

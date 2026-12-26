@@ -1,0 +1,720 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email != null
+        && request.auth.token.email == 'robloxnumber4work@gmail.com';
+    }
+
+    function isNotModeratedOut() {
+      return !exists(/databases/$(database)/documents/moderation/$(request.auth.uid))
+        || get(/databases/$(database)/documents/moderation/$(request.auth.uid)).data.status == 'active'
+        || (
+          get(/databases/$(database)/documents/moderation/$(request.auth.uid)).data.status == 'suspended'
+          && request.time.toMillis() >= get(/databases/$(database)/documents/moderation/$(request.auth.uid)).data.suspendedUntilMs
+        );
+    }
+
+    function isValidShopGear(g) {
+      return g is map
+        && g.keys().hasAll([
+          'batteryPacks',
+          'spareFuses',
+          'fizzyPacks',
+          'flashlightCapacitor',
+          'goldenWrench',
+          'ventCooler'
+        ])
+        && g.keys().hasOnly([
+          'batteryPacks',
+          'spareFuses',
+          'fizzyPacks',
+          'flashlightCapacitor',
+          'goldenWrench',
+          'ventCooler'
+        ])
+        && g.batteryPacks is number && g.batteryPacks >= 0 && g.batteryPacks <= 10
+        && g.spareFuses is number && g.spareFuses >= 0 && g.spareFuses <= 10
+        && g.fizzyPacks is number && g.fizzyPacks >= 0 && g.fizzyPacks <= 10
+        && g.flashlightCapacitor is bool
+        && g.goldenWrench is bool
+        && g.ventCooler is bool;
+    }
+
+    function isValidUserSave(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'providerId',
+          'highestNight',
+          'nightsCleared',
+          'bestTimeLabel',
+          'fiveNightsBeaten',
+          'hunger',
+          'energy',
+          'cash',
+          'muted',
+          'scanlines',
+          'difficulty',
+          'lookSensitivity',
+          'joystickStyle',
+          'lookClickButton',
+          'graphicsQuality',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'lockedUsername',
+          'providerId',
+          'highestNight',
+          'nightsCleared',
+          'bestTimeLabel',
+          'fiveNightsBeaten',
+          'hunger',
+          'energy',
+          'cash',
+          'ownedHouse',
+          'ownedHotel',
+          'shopGear',
+          'muted',
+          'scanlines',
+          'difficulty',
+          'lookSensitivity',
+          'joystickStyle',
+          'lookClickButton',
+          'graphicsQuality',
+          'avatarSkin',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && (!('lockedUsername' in data) || (data.lockedUsername is string && data.lockedUsername.size() <= 20))
+        && (!('ownedHouse' in data) || data.ownedHouse is bool)
+        && (!('ownedHotel' in data) || data.ownedHotel is bool)
+        && (!('avatarSkin' in data) || (data.avatarSkin is string && data.avatarSkin.size() <= 32))
+        && data.providerId is string
+        && data.providerId.size() >= 1
+        && data.providerId.size() <= 40
+        && data.highestNight is number
+        && data.highestNight >= 1
+        && data.highestNight <= 6
+        && data.nightsCleared is number
+        && data.nightsCleared >= 0
+        && data.nightsCleared <= 999
+        && data.bestTimeLabel is string
+        && data.bestTimeLabel.size() >= 1
+        && data.bestTimeLabel.size() <= 20
+        && data.fiveNightsBeaten is bool
+        && data.hunger is number
+        && data.hunger >= 0
+        && data.hunger <= 100
+        && data.energy is number
+        && data.energy >= 0
+        && data.energy <= 100
+        && data.cash is number
+        && data.cash >= 0
+        && data.cash <= 10000000
+        && (!('shopGear' in data) || isValidShopGear(data.shopGear))
+        && data.muted is bool
+        && data.scanlines is bool
+        && data.difficulty is string
+        && data.difficulty in ['normal', 'hard']
+        && data.lookSensitivity is number
+        && data.lookSensitivity >= 0.3
+        && data.lookSensitivity <= 2.5
+        && data.joystickStyle is string
+        && data.joystickStyle in ['original', 'roblox']
+        && data.lookClickButton is string
+        && data.lookClickButton in ['left', 'right']
+        && data.graphicsQuality is string
+        && data.graphicsQuality in ['low', 'medium', 'high']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineRoom(data, roomId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'mode',
+          'hostUid',
+          'hostName',
+          'maxPlayers',
+          'permanent',
+          'isPublic',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'mode',
+          'hostUid',
+          'hostName',
+          'maxPlayers',
+          'permanent',
+          'isPublic',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == roomId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 36
+        && data.mode is string
+        && data.mode in ['rp', 'infection']
+        && data.hostUid is string
+        && isValidId(data.hostUid)
+        && data.hostUid == request.auth.uid
+        && data.hostName is string
+        && data.hostName.size() >= 1
+        && data.hostName.size() <= 24
+        && data.maxPlayers is number
+        && data.maxPlayers >= 2
+        && data.maxPlayers <= 20
+        && data.permanent is bool
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCharacter(cid) {
+      return cid is string && cid in [
+        'guard',
+        'freddy',
+        'bonnie',
+        'chica',
+        'foxy',
+        'fredbear',
+        'springtrap',
+        'n_freddy',
+        'n_bonnie',
+        'spring_bonnie',
+        'w_foxy_alt',
+        'w_chica_alt',
+        'n_chica',
+        'w_golden_freddy',
+        'cupcake'
+      ];
+    }
+
+    function isValidOnlinePlayer(data, roomId, playerId) {
+      return data.keys().hasAll([
+          'uid',
+          'roomId',
+          'name',
+          'characterId',
+          'x',
+          'y',
+          'z',
+          'yaw',
+          'driving',
+          'hp',
+          'alive',
+          'kills',
+          'lastHitByUid',
+          'lastHitByName',
+          'chatBubble',
+          'chatBubbleUntil',
+          'active',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'roomId',
+          'name',
+          'characterId',
+          'avatarSkin',
+          'workingRp',
+          'x',
+          'y',
+          'z',
+          'yaw',
+          'driving',
+          'hp',
+          'alive',
+          'kills',
+          'lastHitByUid',
+          'lastHitByName',
+          'chatBubble',
+          'chatBubbleUntil',
+          'active',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == playerId
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 20
+        && isValidCharacter(data.characterId)
+        && (!('avatarSkin' in data) || (data.avatarSkin is string && data.avatarSkin.size() >= 1 && data.avatarSkin.size() <= 32))
+        && (!('workingRp' in data) || data.workingRp is bool)
+        && data.x is number
+        && data.x >= -320
+        && data.x <= 320
+        && data.y is number
+        && data.y >= 0
+        && data.y <= 20
+        && data.z is number
+        && data.z >= -320
+        && data.z <= 320
+        && data.yaw is number
+        && data.yaw >= -100
+        && data.yaw <= 100
+        && data.driving is bool
+        && data.hp is number
+        && data.hp >= 0
+        && data.hp <= 100
+        && data.alive is bool
+        && data.kills is number
+        && data.kills >= 0
+        && data.kills <= 10000
+        && data.lastHitByUid is string
+        && data.lastHitByUid.size() <= 128
+        && data.lastHitByName is string
+        && data.lastHitByName.size() <= 24
+        && data.chatBubble is string
+        && data.chatBubble.size() <= 50
+        && data.chatBubbleUntil is number
+        && data.chatBubbleUntil >= 0
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineMessage(data, roomId, messageId) {
+      return data.keys().hasAll([
+          'id',
+          'roomId',
+          'senderUid',
+          'senderName',
+          'text',
+          'gifUrl',
+          'isSystem',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'roomId',
+          'senderUid',
+          'senderName',
+          'text',
+          'gifUrl',
+          'audioUrl',
+          'isSystem',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == messageId
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.senderUid is string
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 24
+        && data.text is string
+        && data.text.size() <= 220
+        && data.gifUrl is string
+        && data.gifUrl.size() <= 450000
+        && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 450000))
+        && (data.text.size() > 0 || data.gifUrl.size() > 0 || ('audioUrl' in data && data.audioUrl.size() > 0))
+        && data.isSystem is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll([
+          'id',
+          'roomId',
+          'roomName',
+          'reporterUid',
+          'reporterName',
+          'reportedUid',
+          'reportedName',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'roomId',
+          'roomName',
+          'reporterUid',
+          'reporterName',
+          'reportedUid',
+          'reportedName',
+          'reason',
+          'details',
+          'status',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == reportId
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomName is string
+        && data.roomName.size() >= 1
+        && data.roomName.size() <= 40
+        && data.reporterUid is string
+        && isValidId(data.reporterUid)
+        && data.reporterName is string
+        && data.reporterName.size() >= 1
+        && data.reporterName.size() <= 24
+        && data.reportedUid is string
+        && isValidId(data.reportedUid)
+        && data.reportedName is string
+        && data.reportedName.size() >= 1
+        && data.reportedName.size() <= 24
+        && data.reason is string
+        && data.reason.size() >= 1
+        && data.reason.size() <= 64
+        && data.details is string
+        && data.details.size() <= 240
+        && data.status is string
+        && data.status in ['open', 'actioned', 'dismissed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidModeration(data, targetUid) {
+      return data.keys().hasAll([
+          'uid',
+          'playerName',
+          'status',
+          'reason',
+          'suspendedUntilMs',
+          'appealStatus',
+          'appealText',
+          'appealSubmittedAtMs',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'playerName',
+          'status',
+          'reason',
+          'suspendedUntilMs',
+          'appealStatus',
+          'appealText',
+          'appealSubmittedAtMs',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == targetUid
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 24
+        && data.status is string
+        && data.status in ['active', 'suspended', 'banned', 'permanent_ban']
+        && data.reason is string
+        && data.reason.size() <= 240
+        && data.suspendedUntilMs is number
+        && data.suspendedUntilMs >= 0
+        && data.appealStatus is string
+        && data.appealStatus in ['none', 'pending', 'accepted', 'denied']
+        && data.appealText is string
+        && data.appealText.size() <= 400
+        && data.appealSubmittedAtMs is number
+        && data.appealSubmittedAtMs >= 0
+        && data.updatedByUid is string
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    match /userSaves/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSave(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSave(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'lockedUsername',
+          'providerId',
+          'highestNight',
+          'nightsCleared',
+          'bestTimeLabel',
+          'fiveNightsBeaten',
+          'hunger',
+          'energy',
+          'cash',
+          'ownedHouse',
+          'ownedHotel',
+          'shopGear',
+          'muted',
+          'scanlines',
+          'difficulty',
+          'lookSensitivity',
+          'joystickStyle',
+          'lookClickButton',
+          'graphicsQuality',
+          'avatarSkin',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId);
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isOwnerAdmin();
+      allow create: if isVerifiedUser()
+        && isNotModeratedOut()
+        && isValidId(reportId)
+        && isValidReport(incoming(), reportId)
+        && incoming().reporterUid == request.auth.uid
+        && incoming().reportedUid != request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming(), reportId)
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().reportedUid == existing().reportedUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwnerAdmin() && isValidId(reportId);
+    }
+
+    match /moderation/{targetUid} {
+      allow get: if (isOwner(targetUid) || isOwnerAdmin()) && isValidId(targetUid);
+      allow list: if isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(targetUid)
+        && isValidModeration(incoming(), targetUid)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(targetUid)
+        && isValidModeration(incoming(), targetUid)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwnerAdmin()
+            && incoming().updatedByUid == request.auth.uid
+          )
+          || (
+            isVerifiedUser()
+            && isOwner(targetUid)
+            && (existing().status == 'suspended' || existing().status == 'banned')
+            && existing().appealStatus == 'none'
+            && incoming().appealStatus == 'pending'
+            && incoming().appealText.size() >= 3
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'appealStatus',
+              'appealText',
+              'appealSubmittedAtMs',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isOwnerAdmin() && isValidId(targetUid);
+    }
+
+    match /onlineRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isVerifiedUser()
+        && isNotModeratedOut()
+        && isValidId(roomId)
+        && isValidOnlineRoom(incoming(), roomId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(roomId)
+        && existing().hostUid == request.auth.uid
+        && existing().permanent == false;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isOwner(playerId)
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && isValidOnlinePlayer(incoming(), roomId, playerId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && isValidOnlinePlayer(incoming(), roomId, playerId)
+          && incoming().uid == existing().uid
+          && incoming().roomId == existing().roomId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId))
+          && (
+            (
+              isOwner(playerId)
+              && (
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'name',
+                    'avatarSkin',
+                    'workingRp',
+                    'x',
+                    'y',
+                    'z',
+                    'yaw',
+                    'driving',
+                    'chatBubble',
+                    'chatBubbleUntil',
+                    'active',
+                    'updatedAt'
+                  ])
+                )
+                || (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'name',
+                    'characterId',
+                    'avatarSkin',
+                    'workingRp',
+                    'x',
+                    'y',
+                    'z',
+                    'yaw',
+                    'driving',
+                    'hp',
+                    'alive',
+                    'lastHitByUid',
+                    'lastHitByName',
+                    'chatBubble',
+                    'chatBubbleUntil',
+                    'active',
+                    'updatedAt'
+                  ])
+                  && incoming().hp == 100
+                  && incoming().alive == true
+                )
+                || (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'hp',
+                    'alive',
+                    'workingRp',
+                    'driving',
+                    'lastHitByUid',
+                    'lastHitByName',
+                    'updatedAt'
+                  ])
+                  && get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.mode == 'rp'
+                  && incoming().hp == 0
+                  && incoming().alive == false
+                  && incoming().workingRp == false
+                  && incoming().driving == false
+                  && incoming().lastHitByUid == ''
+                )
+                || (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'kills',
+                    'updatedAt'
+                  ])
+                  && incoming().kills == existing().kills + 1
+                )
+              )
+            )
+            || (
+              !isOwner(playerId)
+              && existing().alive == true
+              && get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.mode == 'infection'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'hp',
+                'alive',
+                'lastHitByUid',
+                'lastHitByName',
+                'updatedAt'
+              ])
+              && incoming().lastHitByUid == request.auth.uid
+              && incoming().hp < existing().hp
+              && incoming().hp >= 0
+              && incoming().alive == (incoming().hp > 0)
+            )
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(playerId)
+          && isValidId(roomId)
+          && isValidId(playerId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(messageId)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(messageId)
+          && isValidOnlineMessage(incoming(), roomId, messageId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(messageId)
+          && existing().senderUid == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,507 @@
+{
+  "entities": {
+    "UserSave": {
+      "title": "UserSave",
+      "description": "Authenticated user's recognized game profile and cloud save data.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this save.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Recognized player display name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "lockedUsername": {
+          "type": "string",
+          "description": "Locked online username configured once and changeable in Settings.",
+          "maxLength": 20
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Auth provider identifier (e.g. google.com, apple.com).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "highestNight": {
+          "type": "number",
+          "description": "Highest unlocked night (1-6)."
+        },
+        "nightsCleared": {
+          "type": "number",
+          "description": "Total nights cleared."
+        },
+        "bestTimeLabel": {
+          "type": "string",
+          "description": "Best time reached label.",
+          "maxLength": 20
+        },
+        "fiveNightsBeaten": {
+          "type": "boolean",
+          "description": "Whether all 5 nights have been cleared."
+        },
+        "hunger": {
+          "type": "number",
+          "description": "Freedom Mode hunger percentage (0-100)."
+        },
+        "energy": {
+          "type": "number",
+          "description": "Freedom Mode energy percentage (0-100)."
+        },
+        "cash": {
+          "type": "number",
+          "description": "Freedom Mode player cash."
+        },
+        "shopGear": {
+          "type": "object",
+          "description": "Purchased Nightshift Gear items shared across 2D and 3D nightshift modes.",
+          "properties": {
+            "batteryPacks": { "type": "number" },
+            "spareFuses": { "type": "number" },
+            "fizzyPacks": { "type": "number" },
+            "flashlightCapacitor": { "type": "boolean" },
+            "goldenWrench": { "type": "boolean" },
+            "ventCooler": { "type": "boolean" }
+          }
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "Audio muted flag."
+        },
+        "scanlines": {
+          "type": "boolean",
+          "description": "CRT scanlines toggle."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["normal", "hard"]
+        },
+        "lookSensitivity": {
+          "type": "number",
+          "description": "Look drag sensitivity multiplier (0.3-2.5)."
+        },
+        "joystickStyle": {
+          "type": "string",
+          "enum": ["original", "roblox"]
+        },
+        "lookClickButton": {
+          "type": "string",
+          "enum": ["left", "right"]
+        },
+        "graphicsQuality": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "avatarSkin": {
+          "type": "string",
+          "description": "Chosen non-animatronic human avatar skin ID (1 of 25).",
+          "maxLength": 32
+        },
+        "ownedHouse": {
+          "type": "boolean",
+          "description": "Whether the player owns Dream House Estate."
+        },
+        "ownedHotel": {
+          "type": "boolean",
+          "description": "Whether the player owns Fazbear Grand Hotel."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "providerId",
+        "highestNight",
+        "nightsCleared",
+        "bestTimeLabel",
+        "fiveNightsBeaten",
+        "hunger",
+        "energy",
+        "cash",
+        "muted",
+        "scanlines",
+        "difficulty",
+        "lookSensitivity",
+        "joystickStyle",
+        "lookClickButton",
+        "graphicsQuality",
+        "updatedAt"
+      ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Public multiplayer RP or Infection server room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["rp", "infection"]
+        },
+        "hostUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "permanent": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mode",
+        "hostUid",
+        "hostName",
+        "maxPlayers",
+        "permanent",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "OnlinePlayer": {
+      "title": "OnlinePlayer",
+      "description": "Live multiplayer participant transform, avatar, and Infection combat state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "characterId": {
+          "type": "string",
+          "enum": [
+            "guard",
+            "freddy",
+            "bonnie",
+            "chica",
+            "foxy",
+            "fredbear",
+            "springtrap",
+            "n_freddy",
+            "n_bonnie",
+            "spring_bonnie",
+            "w_foxy_alt",
+            "w_chica_alt",
+            "n_chica",
+            "w_golden_freddy",
+            "cupcake"
+          ]
+        },
+        "avatarSkin": {
+          "type": "string",
+          "description": "Player's selected non-animatronic human skin ID (1 of 25).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "workingRp": {
+          "type": "boolean",
+          "description": "Whether the player is actively clocked into Pizzeria Work RP."
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "driving": { "type": "boolean" },
+        "hp": { "type": "number" },
+        "alive": { "type": "boolean" },
+        "kills": { "type": "number" },
+        "lastHitByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastHitByName": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "chatBubble": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "chatBubbleUntil": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "name",
+        "characterId",
+        "avatarSkin",
+        "workingRp",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "driving",
+        "hp",
+        "alive",
+        "kills",
+        "lastHitByUid",
+        "lastHitByName",
+        "chatBubble",
+        "chatBubbleUntil",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "OnlineMessage": {
+      "title": "OnlineMessage",
+      "description": "Multiplayer room chat message supporting text, emojis, optional GIF/image media, and optional sound audio clips.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "gifUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "audioUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "isSystem": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "senderUid",
+        "senderName",
+        "text",
+        "gifUrl",
+        "isSystem",
+        "createdAt"
+      ]
+    },
+    "PlayerReport": {
+      "title": "PlayerReport",
+      "description": "Player moderation report submitted to the Owner Panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "reporterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "reportedUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportedName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "actioned", "dismissed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "roomName",
+        "reporterUid",
+        "reporterName",
+        "reportedUid",
+        "reportedName",
+        "reason",
+        "details",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ModerationRecord": {
+      "title": "ModerationRecord",
+      "description": "Account suspension (with comeback date), ban, permanent ban, and appeal state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "banned", "permanent_ban"]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "suspendedUntilMs": {
+          "type": "number"
+        },
+        "appealStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "accepted", "denied"]
+        },
+        "appealText": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "appealSubmittedAtMs": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerName",
+        "status",
+        "reason",
+        "suspendedUntilMs",
+        "appealStatus",
+        "appealText",
+        "appealSubmittedAtMs",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/userSaves/{userId}": {
+      "schema": { "$ref": "#/entities/UserSave" },
+      "description": "Owner-isolated cloud game save and recognized profile document."
+    },
+    "/onlineRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Public multiplayer RP and Infection server room registry."
+    },
+    "/onlineRooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/OnlinePlayer" },
+      "description": "Live multiplayer player transforms and Infection state keyed by Auth UID."
+    },
+    "/onlineRooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/OnlineMessage" },
+      "description": "Immutable room chat messages and Infection system announcements."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PlayerReport" },
+      "description": "Player abuse reports readable and actionable exclusively by the verified Owner."
+    },
+    "/moderation/{targetUid}": {
+      "schema": { "$ref": "#/entities/ModerationRecord" },
+      "description": "Player suspension (comeback date), ban, permanent ban, and appeal workflow state."
+    }
+  }
+}
