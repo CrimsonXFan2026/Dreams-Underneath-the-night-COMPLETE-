@@ -564,9 +564,57 @@ export default function OnlineMode({
           initialPlayersLoaded = true;
         });
 
+        const visitKey = `dutn_chat_visit_v1:${user.uid}:${joinConfig.roomId}`;
+        let savedVisit: { visited: boolean; recentIds: string[] } = { visited: false, recentIds: [] };
+        try {
+          const rawVisit = window.localStorage.getItem(visitKey);
+          if (rawVisit) {
+            const parsed = JSON.parse(rawVisit) as { visited?: boolean; recentIds?: unknown };
+            if (parsed && parsed.visited) {
+              const ids = Array.isArray(parsed.recentIds)
+                ? parsed.recentIds.filter((v): v is string => typeof v === 'string' && v.length > 0)
+                : [];
+              savedVisit = { visited: true, recentIds: ids.slice(-3) };
+            }
+          }
+        } catch {
+          savedVisit = { visited: false, recentIds: [] };
+        }
+
+        const returningKeepIds = new Set<string>(
+          savedVisit.visited ? savedVisit.recentIds.slice(-3) : []
+        );
+        const hiddenPriorIds = new Set<string>();
+        let initialMessagesFiltered = false;
+        setMessages([]);
+
         unsubMessages = subscribeRoomMessages(joinConfig.roomId, (msgs) => {
           if (closed) return;
-          setMessages(msgs);
+          if (!initialMessagesFiltered) {
+            initialMessagesFiltered = true;
+            for (const m of msgs) {
+              if (!returningKeepIds.has(m.id)) {
+                hiddenPriorIds.add(m.id);
+              }
+            }
+          }
+          const visible = msgs.filter((m) => !hiddenPriorIds.has(m.id));
+          setMessages(visible);
+
+          try {
+            const nextRecentIds = visible
+              .filter((m) => m.senderId !== 'system')
+              .slice(-3)
+              .map((m) => m.id);
+            const persistedIds =
+              nextRecentIds.length > 0 ? nextRecentIds : savedVisit.recentIds.slice(-3);
+            window.localStorage.setItem(
+              visitKey,
+              JSON.stringify({ visited: true, recentIds: persistedIds })
+            );
+          } catch {
+            // ignore storage quota errors
+          }
         });
       } catch (err) {
         if (closed) return;
@@ -1029,9 +1077,20 @@ export default function OnlineMode({
   );
 
   useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+    };
+    const clearKeys = () => {
+      keysRef.current.clear();
+      setRunning(false);
+    };
     const down = (e: KeyboardEvent) => {
-      if (chatFocusedRef.current || reportOpen) return;
+      if (chatFocusedRef.current || reportOpen || isEditableTarget(e.target)) return;
       const k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright') {
+        e.preventDefault();
+      }
       keysRef.current.add(k);
       if (k === 'p') {
         if (propsRef.current.onPause) propsRef.current.onPause();
@@ -1080,10 +1139,14 @@ export default function OnlineMode({
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', clearKeys);
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', clearKeys);
       window.removeEventListener('wheel', onWheel);
     };
   }, [activeModal, handleAttack, handleJump, handlePrimaryInteract, handleUseSlot, maxSlots, reportOpen, selectedSlot]);

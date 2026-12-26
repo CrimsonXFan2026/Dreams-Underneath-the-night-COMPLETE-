@@ -536,6 +536,11 @@ export default function OnlineChat({
                 : 'max-h-[min(calc(var(--app-h)*0.34),160px)] min-h-[78px]'
             }`}
           >
+            {messages.length === 0 && (
+              <div className="py-3 text-center text-[10px] italic text-stone-400">
+                Chat refreshed for your session — say hi!
+              </div>
+            )}
             {messages.map((m) => {
               const isSystem = m.senderId === 'system';
               const displayText = prefs.chatFilter ? filterChatText(m.text) : m.text;

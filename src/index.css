@@ -32,16 +32,17 @@
   }
 }
 
-/* Force horizontal landscape automatically even if mobile OS refuses orientation.lock */
+/* Force horizontal landscape automatically on mobile even if OS refuses orientation.lock
+   (never rotates Chromebooks or desktop browsers when resizing or split-screening) */
 @media (orientation: portrait) {
-  :root {
+  html:not(.desktop-os) {
     --app-w: 100vh;
     --app-w: 100dvh;
     --app-h: 100vw;
     --app-h: 100dvw;
   }
 
-  #root {
+  html:not(.desktop-os) #root {
     position: fixed;
     top: 0;
     left: 0;
@@ -52,35 +53,35 @@
     overflow: hidden;
   }
 
-  .h-dvh,
-  .h-screen {
+  html:not(.desktop-os) .h-dvh,
+  html:not(.desktop-os) .h-screen {
     height: 100dvw !important;
   }
 
-  .min-h-dvh,
-  .min-h-screen {
+  html:not(.desktop-os) .min-h-dvh,
+  html:not(.desktop-os) .min-h-screen {
     min-height: 100dvw !important;
   }
 
-  .w-dvw,
-  .w-screen {
+  html:not(.desktop-os) .w-dvw,
+  html:not(.desktop-os) .w-screen {
     width: 100dvh !important;
   }
 
-  .max-h-\[94dvh\] {
+  html:not(.desktop-os) .max-h-\[94dvh\] {
     max-height: calc(100dvw * 0.94) !important;
   }
 
-  .max-h-\[92dvh\] {
+  html:not(.desktop-os) .max-h-\[92dvh\] {
     max-height: calc(100dvw * 0.92) !important;
   }
 
-  .max-h-\[90dvh\],
-  .max-h-\[90vh\] {
+  html:not(.desktop-os) .max-h-\[90dvh\],
+  html:not(.desktop-os) .max-h-\[90vh\] {
     max-height: calc(100dvw * 0.9) !important;
   }
 
-  .max-h-\[88vh\] {
+  html:not(.desktop-os) .max-h-\[88vh\] {
     max-height: calc(100dvw * 0.88) !important;
   }
 }

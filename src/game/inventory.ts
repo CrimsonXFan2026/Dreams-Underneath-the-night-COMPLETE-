@@ -184,6 +184,7 @@ export function createItem(id: InventoryItemId, count = 1): InventoryItem {
 export function detectPhoneDevice(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = navigator.userAgent || '';
+  if (/CrOS/i.test(ua)) return false;
   const isPhoneUa = /iPhone|iPod|IEMobile|Opera Mini|Windows Phone|Android.*Mobile/i.test(ua);
   if (isPhoneUa) return true;
 

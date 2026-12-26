@@ -1,0 +1,44 @@
+{
+  "name": "dreams-underneath-the-night-chromebook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DISABLED standalone Chromebook Linux AppImage wrapper for Dreams: Underneath the night |COMPLETE|",
+  "main": "electron-main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:appimage": "electron-builder --linux AppImage",
+    "dist:appimage:arm64": "electron-builder --linux AppImage --arm64",
+    "dist:appimage:x64": "electron-builder --linux AppImage --x64"
+  },
+  "build": {
+    "appId": "com.crimsonxfan.dreamsunderneaththenight",
+    "productName": "Dreams: Underneath the night",
+    "executableName": "dreams-underneath-the-night",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron-main.cjs",
+      "preload.cjs",
+      "port.config.json",
+      "app/**/*"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "artifactName": "Dreams-Underneath-The-Night-${arch}.AppImage",
+      "desktop": {
+        "Name": "Dreams: Underneath the night |COMPLETE|",
+        "Comment": "Survival horror security office & 3D world game",
+        "Categories": "Game;ActionGame;",
+        "Terminal": "false"
+      }
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

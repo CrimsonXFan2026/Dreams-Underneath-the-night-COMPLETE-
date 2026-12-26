@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isCssForcedLandscape } from '../game/orientation';
+import { isCssForcedLandscape, isDesktopOrChromebook } from '../game/orientation';
 
 let lastLockAttemptAt = 0;
 
@@ -21,6 +21,8 @@ function isHardwareLandscapeActive(): boolean {
  */
 export function syncVisualViewportVars(): void {
   if (typeof window === 'undefined') return;
+  const desktop = isDesktopOrChromebook();
+  document.documentElement.classList.toggle('desktop-os', desktop);
   const vv = window.visualViewport;
   const rawW = vv ? vv.width : window.innerWidth;
   const rawH = vv ? vv.height : window.innerHeight;
@@ -31,6 +33,7 @@ export function syncVisualViewportVars(): void {
 }
 
 async function lockScreenOrientationToLandscape(): Promise<void> {
+  if (isDesktopOrChromebook()) return;
   try {
     const orientation = screen.orientation as ScreenOrientation & {
       lock?: (type: string) => Promise<void>;
@@ -47,17 +50,18 @@ async function lockScreenOrientationToLandscape(): Promise<void> {
 }
 
 /**
- * Attempts to enforce fullscreen + horizontal landscape orientation.
- * Only throttles redundant locks when already fullscreen AND in landscape;
- * otherwise immediately attempts on any user click/touchend/pointerup/keydown.
+ * Attempts to enforce fullscreen + horizontal landscape orientation on mobile devices.
+ * On Chromebooks (CrOS) and desktop browsers, skips aggressive auto-fullscreen/lock
+ * so normal keyboard gameplay (WASD, Escape, Space, Arrow keys) works smoothly.
  */
 export async function requestLandscapeLock(allowFullscreen = false, force = false): Promise<void> {
+  syncVisualViewportVars();
+  if (isDesktopOrChromebook()) return;
+
   const now = Date.now();
   const alreadyLocked = Boolean(document.fullscreenElement) && isHardwareLandscapeActive();
   if (!force && alreadyLocked && now - lastLockAttemptAt < 400) return;
   lastLockAttemptAt = now;
-
-  syncVisualViewportVars();
 
   // Attempt orientation lock right away inside the user gesture, then again after fullscreen enters
   void lockScreenOrientationToLandscape();
@@ -96,13 +100,24 @@ export async function requestLandscapeLock(allowFullscreen = false, force = fals
 }
 
 /**
- * Continuously enforces horizontal landscape orientation across trusted activation events
- * (`click`, `touchend`, `pointerup`, `keydown`), input focus (OS keyboard), OS file pickers,
- * fullscreen changes, and viewport resizes.
+ * Continuously keeps viewport sizing in sync on all platforms, and enforces
+ * horizontal landscape orientation on mobile phones/tablets without hijacking
+ * Chromebook/desktop fullscreen or keyboard input.
  */
 export default function LandscapeGuard() {
   useEffect(() => {
     syncVisualViewportVars();
+    if (isDesktopOrChromebook()) {
+      window.addEventListener('resize', syncVisualViewportVars);
+      window.visualViewport?.addEventListener('resize', syncVisualViewportVars);
+      document.addEventListener('fullscreenchange', syncVisualViewportVars);
+      return () => {
+        window.removeEventListener('resize', syncVisualViewportVars);
+        window.visualViewport?.removeEventListener('resize', syncVisualViewportVars);
+        document.removeEventListener('fullscreenchange', syncVisualViewportVars);
+      };
+    }
+
     void lockScreenOrientationToLandscape();
 
     const onTrustedActivation = () => {
@@ -126,8 +141,6 @@ export default function LandscapeGuard() {
       void lockScreenOrientationToLandscape();
     };
 
-    // Listen to true user-activation events (`click`, `touchend`, `pointerup`, `keydown`)
-    // because Chrome Android ignores `touchstart`/`pointerdown` for `requestFullscreen()`!
     window.addEventListener('click', onTrustedActivation, { capture: true, passive: true });
     window.addEventListener('touchend', onTrustedActivation, { capture: true, passive: true });
     window.addEventListener('pointerup', onTrustedActivation, { capture: true, passive: true });

@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react';
 
+/**
+ * Returns true on Chromebooks (ChromeOS) and desktop/laptop OSes
+ * (Windows, macOS, Linux desktop) where a physical keyboard and normal
+ * window resizing should NEVER be forced into rotated mobile portrait mode.
+ */
+export function isDesktopOrChromebook(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const ua = navigator.userAgent || '';
+  if (/CrOS/i.test(ua)) return true;
+  const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isIpadDesktopUa = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return !isMobileUa && !isIpadDesktopUa;
+}
+
 export function isCssForcedLandscape(): boolean {
-  return typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
+  if (typeof window === 'undefined') return false;
+  if (isDesktopOrChromebook()) return false;
+  return window.innerHeight > window.innerWidth;
 }
 
 /**
  * React hook that stays live-synced with whether CSS portrait->landscape 90deg
- * rotation is currently active (true when OS viewport is taller than wide).
+ * rotation is currently active (mobile only; always false on Chromebooks/PCs).
  */
 export function useIsCssPortrait(): boolean {
   const [portrait, setPortrait] = useState<boolean>(() => isCssForcedLandscape());

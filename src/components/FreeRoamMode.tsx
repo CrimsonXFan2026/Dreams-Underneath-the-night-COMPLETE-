@@ -725,8 +725,20 @@ export default function FreeRoamMode({
   );
 
   useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+    };
+    const clearKeys = () => {
+      keysRef.current.clear();
+      setRunning(false);
+    };
     const down = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) return;
       const k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright') {
+        e.preventDefault();
+      }
       keysRef.current.add(k);
       if (k === 'p') {
         if (propsRef.current.onPause) propsRef.current.onPause();
@@ -770,10 +782,14 @@ export default function FreeRoamMode({
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', clearKeys);
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', clearKeys);
       window.removeEventListener('wheel', onWheel);
     };
   }, [handleBottomExit, handleFlashBurst, handleJump, handlePrimaryInteract, handleUseSlot, maxSlots, selectedSlot]);
@@ -804,6 +820,8 @@ export default function FreeRoamMode({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setSize(mount.clientWidth || window.innerWidth, mount.clientHeight || window.innerHeight);
     mount.appendChild(renderer.domElement);
+    const onContextLost = (e: Event) => e.preventDefault();
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -1878,6 +1896,7 @@ export default function FreeRoamMode({
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       world.geometriesToDispose.forEach((g) => g.dispose());
       world.materialsToDispose.forEach((m) => m.dispose());
       world.texturesToDispose.forEach((t) => t.dispose());
