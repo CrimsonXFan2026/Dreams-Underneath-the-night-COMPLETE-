@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Dreams: Underneath the night |COMPLETE|
-Comment=Survival horror security office and 3D world game
-Exec=bash -lc 'bash "$HOME/Dreams-Underneath-the-night-COMPLETE-/src/chromebook-port/launch-chromebook.sh"'
-Terminal=false
-Categories=Game;ActionGame;
-StartupNotify=true

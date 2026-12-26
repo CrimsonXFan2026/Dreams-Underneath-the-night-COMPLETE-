@@ -1,7 +1,0 @@
-{
-  "enabled": false,
-  "name": "Dreams: Underneath the night |COMPLETE|",
-  "appId": "com.crimsonxfan.dreamsunderneaththenight",
-  "target": "AppImage",
-  "note": "Kept disabled in the web app so it never interferes with Vite, TypeScript, or Firebase."
-}

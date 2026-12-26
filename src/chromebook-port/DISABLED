@@ -1,8 +1,0 @@
-CHROMBOOK PORT STATUS: DISABLED
-
-This folder is intentionally disabled and excluded from the web app build
-(Vite and TypeScript ignore it completely) so it never interferes with the
-running game or online preview.
-
-To build a standalone Linux .AppImage for your Chromebook later, read README.md
-and run `bash build-appimage.sh` inside your Chromebook Linux Terminal.
