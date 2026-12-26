@@ -208,27 +208,27 @@ export const EXTRA_CHARACTERS: ExtraCharMeta[] = [
 ];
 
 export const ASSETS = {
-  jumpscareSfx: '/assets/aistudio/fnaf-plus-v5-jumpscare-sound-effect_3cc35fc7.mp3',
-  lockerSfx: '/assets/aistudio/baldi-locker-made-with-Voicemod_849378d0.mp3',
-  windUpSfx: '/assets/aistudio/fnaf-2-music-box-wind-up-made-with-Voicemod_40cd606a.mp3',
-  nightClearSfx: '/assets/aistudio/4-sonic-the-hedgehog-stage-act-clear-theme_2026-12-25_14_02_0a48999a.wav',
-  powerdownSfx: '/assets/aistudio/powerdown_12945f4e.mp3',
-  freddyMusicBoxSfx: '/assets/aistudio/fnaf-freddys-music-box_69dc7653.mp3',
-  startScreen: '/assets/aistudio/file_000000002ff881f5a9c9826b84f8ce30_27117c8b.png',
-  deathScreen: '/assets/aistudio/file_00000000a60c81f586ec9f2b2ce4b397_4b4bb35f.png',
-  officeFront: '/assets/aistudio/images__5__e476b45f.jpeg',
-  officeRight: '/assets/aistudio/file_000000002dfc81f9ad8bdea803563c14_da640be2.png',
+  jumpscareSfx: './assets/aistudio/fnaf-plus-v5-jumpscare-sound-effect_3cc35fc7.mp3',
+  lockerSfx: './assets/aistudio/baldi-locker-made-with-Voicemod_849378d0.mp3',
+  windUpSfx: './assets/aistudio/fnaf-2-music-box-wind-up-made-with-Voicemod_40cd606a.mp3',
+  nightClearSfx: './assets/aistudio/4-sonic-the-hedgehog-stage-act-clear-theme_2026-12-25_14_02_0a48999a.wav',
+  powerdownSfx: './assets/aistudio/powerdown_12945f4e.mp3',
+  freddyMusicBoxSfx: './assets/aistudio/fnaf-freddys-music-box_69dc7653.mp3',
+  startScreen: './assets/aistudio/file_000000002ff881f5a9c9826b84f8ce30_27117c8b.png',
+  deathScreen: './assets/aistudio/file_00000000a60c81f586ec9f2b2ce4b397_4b4bb35f.png',
+  officeFront: './assets/aistudio/images__5__e476b45f.jpeg',
+  officeRight: './assets/aistudio/file_000000002dfc81f9ad8bdea803563c14_da640be2.png',
 
-  cameraTablet: '/assets/processed/camera_tablet.png',
-  cameraTabletBlue: '/assets/processed/camera_tablet_blue.png',
-  cameraTabletRed: '/assets/processed/camera_tablet_red.png',
-  ownerBook: '/assets/processed/owner_book.png',
-  hidingGrate: '/assets/processed/hiding_grate.png',
+  cameraTablet: './assets/processed/camera_tablet.png',
+  cameraTabletBlue: './assets/processed/camera_tablet_blue.png',
+  cameraTabletRed: './assets/processed/camera_tablet_red.png',
+  ownerBook: './assets/processed/owner_book.png',
+  hidingGrate: './assets/processed/hiding_grate.png',
   maskFrames: [
-    '/assets/processed/mask_0.png',
-    '/assets/processed/mask_1.png',
-    '/assets/processed/mask_2.png',
-    '/assets/processed/mask_3.png',
+    './assets/processed/mask_0.png',
+    './assets/processed/mask_1.png',
+    './assets/processed/mask_2.png',
+    './assets/processed/mask_3.png',
   ],
 } as const;
 
@@ -246,7 +246,7 @@ export function getSpriteFrame(
   const actualRow = row === 'rtwalk' && !counts.rtwalk ? 'walk' : row;
   const max = counts[actualRow] ?? 1;
   const idx = ((Math.floor(frame) % max) + max) % max;
-  return `/assets/processed/sprites/${id}/${actualRow}/${idx}.png`;
+  return `./assets/processed/sprites/${id}/${actualRow}/${idx}.png`;
 }
 
 export const CAMERAS: CameraDef[] = [

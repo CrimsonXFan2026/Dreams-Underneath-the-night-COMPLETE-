@@ -1,7 +1,7 @@
 {
   "name": "Dreams: Underneath the night |COMPLETE|",
   "short_name": "Dreams: Underneath the night |COMPLETE|",
-  "start_url": "/",
+  "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#030304",
