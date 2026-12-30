@@ -138,7 +138,7 @@
     },
     "OnlineRoom": {
       "title": "OnlineRoom",
-      "description": "Public multiplayer RP or Infection server room.",
+      "description": "Public multiplayer RP, Infection, or Real 3D Nightshift server room.",
       "type": "object",
       "properties": {
         "id": {
@@ -153,7 +153,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["rp", "infection"]
+          "enum": ["rp", "infection", "nightshift"]
         },
         "hostUid": {
           "type": "string",
@@ -166,13 +166,21 @@
           "maxLength": 24
         },
         "maxPlayers": {
-          "type": "number"
+          "type": "number",
+          "description": "Maximum allowed concurrent players (1 to 20)."
         },
         "permanent": {
           "type": "boolean"
         },
         "isPublic": {
           "type": "boolean"
+        },
+        "hasPin": {
+          "type": "boolean"
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128
         },
         "createdAt": {
           "type": "string",
@@ -262,6 +270,25 @@
           "maxLength": 50
         },
         "chatBubbleUntil": { "type": "number" },
+        "heldItem": {
+          "type": "string",
+          "description": "Currently visible 3D held item or tool ID.",
+          "maxLength": 32
+        },
+        "flashlightOn": {
+          "type": "boolean",
+          "description": "Whether the player's 3D flashlight beam is switched on."
+        },
+        "emote": {
+          "type": "string",
+          "description": "Active avatar emote animation ID.",
+          "maxLength": 24
+        },
+        "bodyPose": {
+          "type": "string",
+          "description": "Active avatar stance (stand, crouch, sit, downed, locker).",
+          "maxLength": 24
+        },
         "active": { "type": "boolean" },
         "updatedAt": {
           "type": "string",
@@ -476,6 +503,351 @@
         "updatedByUid",
         "updatedAt"
       ]
+    },
+    "ServerComment": {
+      "title": "ServerComment",
+      "description": "Public comment posted on an online server via its 3-lines menu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "authorUid",
+        "authorName",
+        "text",
+        "createdAt"
+      ]
+    },
+    "ServerRating": {
+      "title": "ServerRating",
+      "description": "1-to-5 star rating for an online server keyed by the rater's Auth UID.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "raterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stars": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "raterUid",
+        "stars",
+        "updatedAt"
+      ]
+    },
+    "ArcadeScore": {
+      "title": "ArcadeScore",
+      "description": "Personal-best Pizza Rush arcade leaderboard score keyed by player Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "highScore": {
+          "type": "number"
+        },
+        "bestWave": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerName",
+        "highScore",
+        "bestWave",
+        "updatedAt"
+      ]
+    },
+    "RoomKick": {
+      "title": "RoomKick",
+      "description": "Kick marker created by a server host or verified owner to remove a player from an online room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "kickedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "targetUid",
+        "targetName",
+        "kickedByUid",
+        "createdAt"
+      ]
+    },
+    "HotelRoomClaim": {
+      "title": "HotelRoomClaim",
+      "description": "Private Fazbear Grand Hotel suite rental owned by a player inside an online room ($1,500 fee, blocks other players from entering).",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomNum": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "openParty": {
+          "type": "boolean",
+          "description": "When true, all players in the server may visit the suite."
+        },
+        "guestUids": {
+          "type": "array",
+          "description": "List of invited guest Auth UIDs allowed inside the suite.",
+          "items": { "type": "string" }
+        },
+        "suiteNeon": {
+          "type": "string",
+          "description": "Active 3D neon cove lighting theme color inside the suite.",
+          "maxLength": 24
+        },
+        "hasJukebox": {
+          "type": "boolean"
+        },
+        "hasArcadeTv": {
+          "type": "boolean"
+        },
+        "hasLuxuryBed": {
+          "type": "boolean"
+        },
+        "stashCash": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "roomNum",
+        "ownerUid",
+        "ownerName",
+        "locked",
+        "updatedAt"
+      ]
+    },
+    "PlayerTransfer": {
+      "title": "PlayerTransfer",
+      "description": "Direct cash or inventory item trade offer sent between two players inside an online server.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "cashAmount": { "type": "number" },
+        "itemId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "itemQty": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "fromUid",
+        "fromName",
+        "toUid",
+        "toName",
+        "cashAmount",
+        "itemId",
+        "itemQty",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveRoomState": {
+      "title": "LiveRoomState",
+      "description": "Synchronized server-wide live event state for Co-op 3D Nightshift, Infection/Hide & Seek rounds, and Co-op Vault Heists.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["nightshift", "round", "heist"]
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["nightshift", "round", "heist"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "active", "powerout", "win", "lose", "drilling", "escape"]
+        },
+        "leaderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leaderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "startedAtMs": { "type": "number" },
+        "endsAtMs": { "type": "number" },
+        "seq": { "type": "number" },
+        "stateJson": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "kind",
+        "status",
+        "leaderUid",
+        "leaderName",
+        "startedAtMs",
+        "endsAtMs",
+        "seq",
+        "stateJson",
+        "updatedByUid",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -485,7 +857,7 @@
     },
     "/onlineRooms/{roomId}": {
       "schema": { "$ref": "#/entities/OnlineRoom" },
-      "description": "Public multiplayer RP and Infection server room registry."
+      "description": "Public multiplayer RP, Infection, and Real 3D Nightshift server room registry."
     },
     "/onlineRooms/{roomId}/players/{playerId}": {
       "schema": { "$ref": "#/entities/OnlinePlayer" },
@@ -495,6 +867,18 @@
       "schema": { "$ref": "#/entities/OnlineMessage" },
       "description": "Immutable room chat messages and Infection system announcements."
     },
+    "/onlineRooms/{roomId}/hotelRooms/{roomKey}": {
+      "schema": { "$ref": "#/entities/HotelRoomClaim" },
+      "description": "Per-server hotel suite rentals, guest keys, and 3D upgrades keyed by room number (101..3305)."
+    },
+    "/onlineRooms/{roomId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/PlayerTransfer" },
+      "description": "Player-to-player cash and item trade offers scoped to an online room."
+    },
+    "/onlineRooms/{roomId}/liveState/{stateKey}": {
+      "schema": { "$ref": "#/entities/LiveRoomState" },
+      "description": "Synced live state documents (nightshift, round, heist) for multiplayer rooms."
+    },
     "/reports/{reportId}": {
       "schema": { "$ref": "#/entities/PlayerReport" },
       "description": "Player abuse reports readable and actionable exclusively by the verified Owner."
@@ -502,6 +886,22 @@
     "/moderation/{targetUid}": {
       "schema": { "$ref": "#/entities/ModerationRecord" },
       "description": "Player suspension (comeback date), ban, permanent ban, and appeal workflow state."
+    },
+    "/onlineRooms/{roomId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ServerComment" },
+      "description": "Player comments on an online server room."
+    },
+    "/onlineRooms/{roomId}/ratings/{raterUid}": {
+      "schema": { "$ref": "#/entities/ServerRating" },
+      "description": "Per-player 1-to-5 star rating for an online server room."
+    },
+    "/onlineRooms/{roomId}/kicks/{targetUid}": {
+      "schema": { "$ref": "#/entities/RoomKick" },
+      "description": "Room kick markers issued by the room host or verified owner admin."
+    },
+    "/arcadeScores/{userId}": {
+      "schema": { "$ref": "#/entities/ArcadeScore" },
+      "description": "Global Pizza Rush arcade high-score leaderboard."
     }
   }
 }

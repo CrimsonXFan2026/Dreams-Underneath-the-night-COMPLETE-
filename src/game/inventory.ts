@@ -15,7 +15,8 @@ export type InventoryItemId =
   | 'first_aid'
   | 'walkie'
   | 'megaphone'
-  | 'stun_baton';
+  | 'stun_baton'
+  | 'knife';
 
 export interface InventoryItem {
   id: InventoryItemId;
@@ -28,8 +29,8 @@ export interface InventoryItem {
   accent: 'amber' | 'sky' | 'emerald' | 'red' | 'stone';
 }
 
-export const PC_SLOT_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as const;
-export const PHONE_SLOT_LABELS = ['1', '2', '3', '4', '5'] as const;
+export const PC_SLOT_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'] as const;
+export const PHONE_SLOT_LABELS = ['1', '2', '3', '4', '5', '6'] as const;
 
 export const ITEM_CATALOG: Record<InventoryItemId, Omit<InventoryItem, 'count'>> = {
   flashlight: {
@@ -162,7 +163,16 @@ export const ITEM_CATALOG: Record<InventoryItemId, Omit<InventoryItem, 'count'>>
     id: 'stun_baton',
     name: 'Stun Baton',
     shortName: 'Strike',
-    description: 'Attack rivals in Infection mode',
+    description: 'Stun rivals in Infection mode',
+    maxStack: 1,
+    consumable: false,
+    accent: 'red',
+  },
+  knife: {
+    id: 'knife',
+    name: 'Knife',
+    shortName: 'Knife',
+    description: 'Required for animatronics to kill',
     maxStack: 1,
     consumable: false,
     accent: 'red',
@@ -198,7 +208,7 @@ export function detectPhoneDevice(): boolean {
   return false;
 }
 
-export function useInventorySlotLimit(): { isPhone: boolean; maxSlots: 5 | 10; slotLabels: readonly string[] } {
+export function useInventorySlotLimit(): { isPhone: boolean; maxSlots: 6 | 11; slotLabels: readonly string[] } {
   const [isPhone, setIsPhone] = useState<boolean>(() => detectPhoneDevice());
 
   useEffect(() => {
@@ -212,13 +222,13 @@ export function useInventorySlotLimit(): { isPhone: boolean; maxSlots: 5 | 10; s
   }, []);
 
   return isPhone
-    ? { isPhone: true, maxSlots: 5, slotLabels: PHONE_SLOT_LABELS }
-    : { isPhone: false, maxSlots: 10, slotLabels: PC_SLOT_LABELS };
+    ? { isPhone: true, maxSlots: 6, slotLabels: PHONE_SLOT_LABELS }
+    : { isPhone: false, maxSlots: 11, slotLabels: PC_SLOT_LABELS };
 }
 
 export function resizeSlotsForDevice(
   slots: (InventoryItem | null)[],
-  maxSlots: 5 | 10
+  maxSlots: 6 | 11
 ): (InventoryItem | null)[] {
   const next: (InventoryItem | null)[] = Array.from({ length: maxSlots }, (_, idx) => slots[idx] ?? null);
   return next;
@@ -226,7 +236,7 @@ export function resizeSlotsForDevice(
 
 export function addItemToSlots(
   slots: (InventoryItem | null)[],
-  maxSlots: 5 | 10,
+  maxSlots: 6 | 11,
   id: InventoryItemId,
   amount = 1
 ): { nextSlots: (InventoryItem | null)[]; added: boolean; slotIndex: number; reason?: string } {
@@ -259,7 +269,7 @@ export function addItemToSlots(
     nextSlots: working,
     added: false,
     slotIndex: -1,
-    reason: maxSlots === 5 ? 'Phone inventory full (5/5 slots)!' : 'Inventory full (10/10 slots)!',
+    reason: maxSlots === 6 ? 'Phone inventory full (6/6 slots)!' : 'Inventory full (11/11 slots)!',
   };
 }
 
@@ -275,13 +285,15 @@ export function consumeItemAtSlot(
   });
 }
 
-/** Maps KeyboardEvent.key ('1'..'9','0') or e.code ('Digit1'..'Digit0') to slot index 0..9 */
-export function keyEventToSlotIndex(e: KeyboardEvent, maxSlots: 5 | 10): number | null {
+/** Maps KeyboardEvent.key ('1'..'9','0','-') or e.code ('Digit1'..'Digit0','Minus') to slot index 0..10 */
+export function keyEventToSlotIndex(e: KeyboardEvent, maxSlots: 6 | 11): number | null {
   let idx: number | null = null;
   if (e.key >= '1' && e.key <= '9') {
     idx = Number(e.key) - 1;
   } else if (e.key === '0') {
     idx = 9;
+  } else if (e.key === '-' || e.key === '_' || e.code === 'Minus') {
+    idx = 10;
   } else if (e.code?.startsWith('Digit')) {
     const d = Number(e.code.slice(5));
     if (d >= 1 && d <= 9) idx = d - 1;

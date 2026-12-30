@@ -22,11 +22,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { isCssForcedLandscape, useIsCssPortrait } from '../game/orientation';
+import { isCssForcedLandscape, toLandscapePoint, useIsCssPortrait } from '../game/orientation';
 import LandscapeKeyboard from './LandscapeKeyboard';
 import { requestLandscapeLock } from './LandscapeGuard';
 import {
   ChatPrefs,
+  TOTAL_REPHRASE_COUNT,
   filterChatText,
   inspectAudioFileForSafety,
   inspectImageFileForSafety,
@@ -34,6 +35,7 @@ import {
   isSafeMediaUrl,
   saveChatPrefs,
 } from '../game/chatFilter';
+import { HudWidgetLayout } from '../game/controlsConfig';
 
 export interface OnlineChatMessage {
   id: string;
@@ -51,6 +53,7 @@ interface OnlineChatProps {
   onUpdatePrefs: (next: ChatPrefs) => void;
   onSendMessage: (text: string, gifUrl?: string, audioUrl?: string) => void;
   onInputFocusChange?: (focused: boolean) => void;
+  customLayout?: HudWidgetLayout;
 }
 
 interface StagedMedia {
@@ -71,6 +74,7 @@ export default function OnlineChat({
   onUpdatePrefs,
   onSendMessage,
   onInputFocusChange,
+  customLayout,
 }: OnlineChatProps) {
   const [open, setOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -88,6 +92,39 @@ export default function OnlineChat({
   const [softKbTarget, setSoftKbTarget] = useState<'chat' | 'chooserUrl' | 'chooserCaption' | null>(null);
   const [allowOsKb, setAllowOsKb] = useState(false);
   const portraitLocked = useIsCssPortrait();
+  const [chatSize, setChatSize] = useState<{ w: number; h: number }>(() => {
+    try {
+      const raw = window.localStorage.getItem('dutn_chat_size_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { w?: number; h?: number };
+        if (typeof parsed.w === 'number' && typeof parsed.h === 'number') {
+          return {
+            w: Math.max(220, Math.min(620, parsed.w)),
+            h: Math.max(105, Math.min(440, parsed.h)),
+          };
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { w: 330, h: 155 };
+  });
+  const resizeRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startW: number;
+    startH: number;
+  }>({ active: false, pointerId: -1, startX: 0, startY: 0, startW: 330, startH: 155 });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('dutn_chat_size_v1', JSON.stringify(chatSize));
+    } catch {
+      // ignore
+    }
+  }, [chatSize]);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -102,8 +139,16 @@ export default function OnlineChat({
     }
   }, [messages, open]);
 
+  const onInputFocusChangeRef = useRef(onInputFocusChange);
   useEffect(() => {
-    onInputFocusChange?.(chooserOpen || softKbTarget !== null || chatFocused);
+    onInputFocusChangeRef.current = onInputFocusChange;
+  }, [onInputFocusChange]);
+
+  useEffect(() => {
+    onInputFocusChangeRef.current?.(chooserOpen || softKbTarget !== null || chatFocused);
+  }, [chooserOpen, softKbTarget, chatFocused]);
+
+  useEffect(() => {
     if (!chooserOpen) {
       setScanError(null);
       setStaged(null);
@@ -111,7 +156,7 @@ export default function OnlineChat({
       setChooserCaption('');
       setSoftKbTarget((cur) => (cur === 'chat' ? cur : null));
     }
-  }, [chooserOpen, softKbTarget, chatFocused, onInputFocusChange]);
+  }, [chooserOpen]);
 
   const showTempNotice = (msg: string) => {
     setChatNotice(msg);
@@ -315,7 +360,7 @@ export default function OnlineChat({
       return;
     }
 
-    const clean = prefs.chatFilter ? filterChatText(raw) : raw;
+    const clean = prefs.chatFilter ? filterChatText(raw, prefs.rephraseEnabled) : raw;
     onSendMessage(clean);
     setDraft('');
     setEmojiOpen(false);
@@ -338,7 +383,9 @@ export default function OnlineChat({
           } else {
             void processSelectedFile(file, false).then((res) => {
               if (!res) return;
-              const textOut = prefs.chatFilter ? filterChatText(draft.trim()) : draft.trim();
+              const textOut = prefs.chatFilter
+                ? filterChatText(draft.trim(), prefs.rephraseEnabled)
+                : draft.trim();
               if (res.kind === 'image') onSendMessage(textOut, res.dataUrl);
               else onSendMessage(textOut, undefined, res.dataUrl);
               setDraft('');
@@ -410,7 +457,7 @@ export default function OnlineChat({
   const handleSendStaged = () => {
     if (!staged) return;
     const rawCap = chooserCaption.trim();
-    const cleanCap = prefs.chatFilter ? filterChatText(rawCap) : rawCap;
+    const cleanCap = prefs.chatFilter ? filterChatText(rawCap, prefs.rephraseEnabled) : rawCap;
     if (staged.kind === 'image') {
       onSendMessage(cleanCap, staged.dataUrl);
     } else {
@@ -421,6 +468,12 @@ export default function OnlineChat({
 
   const toggleFilter = () => {
     const next: ChatPrefs = { ...prefs, chatFilter: !prefs.chatFilter };
+    onUpdatePrefs(next);
+    saveChatPrefs(next);
+  };
+
+  const toggleRephrase = () => {
+    const next: ChatPrefs = { ...prefs, rephraseEnabled: !prefs.rephraseEnabled };
     onUpdatePrefs(next);
     saveChatPrefs(next);
   };
@@ -443,7 +496,25 @@ export default function OnlineChat({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed top-14 right-3 z-45 flex min-h-[38px] cursor-pointer items-center gap-1.5 border border-sky-400/70 bg-black/82 px-3 text-xs font-bold text-sky-100 uppercase hover:bg-sky-950/70 sm:top-16 sm:right-4"
+          className={
+            customLayout?.customized
+              ? 'fixed z-45 flex min-h-[38px] cursor-pointer items-center gap-1.5 border border-sky-400/70 bg-black/88 px-3 text-xs font-bold text-sky-100 uppercase hover:bg-sky-950/70'
+              : 'fixed top-14 right-3 z-45 flex min-h-[38px] cursor-pointer items-center gap-1.5 border border-sky-400/70 bg-black/88 px-3 text-xs font-bold text-sky-100 uppercase hover:bg-sky-950/70 sm:top-16 sm:right-4'
+          }
+          style={
+            customLayout?.customized
+              ? {
+                  left: `${customLayout.xPct}%`,
+                  top: `${customLayout.yPct}%`,
+                  transform: `translate(-50%, -50%) scale(${customLayout.scale})`,
+                }
+              : customLayout && customLayout.scale !== 1
+              ? {
+                  transform: `scale(${customLayout.scale})`,
+                  transformOrigin: 'top right',
+                }
+              : undefined
+          }
         >
           <MessageSquare className="h-3.5 w-3.5 text-sky-300" />
           <span>Chat ({messages.length})</span>
@@ -452,11 +523,31 @@ export default function OnlineChat({
         <div
           data-chat-box="true"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`fixed right-2 z-45 flex w-[min(calc(var(--app-w)*0.44),335px)] flex-col border border-stone-600/80 bg-[#080a0f]/88 text-stone-100 shadow-2xl backdrop-blur-sm sm:right-4 ${
-            chatFocused || softKbTarget === 'chat' ? 'top-1.5 sm:top-2' : 'top-13 sm:top-15'
+          style={{
+            width: `min(calc(var(--app-w) * 0.92), ${chatSize.w}px)`,
+            ...(customLayout?.customized && !(chatFocused || softKbTarget === 'chat')
+              ? {
+                  left: `${customLayout.xPct}%`,
+                  top: `${customLayout.yPct}%`,
+                  right: 'auto',
+                  transform: `translate(-50%, -50%) scale(${customLayout.scale})`,
+                }
+              : customLayout && customLayout.scale !== 1
+              ? {
+                  transform: `scale(${customLayout.scale})`,
+                  transformOrigin: 'top right',
+                }
+              : {}),
+          }}
+          className={`fixed right-2 z-45 flex flex-col border border-stone-600/80 bg-[#080a0f]/92 text-stone-100 shadow-2xl sm:right-4 ${
+            chatFocused || softKbTarget === 'chat'
+              ? 'top-1.5 sm:top-2'
+              : customLayout?.customized
+              ? ''
+              : 'top-13 sm:top-15'
           }`}
         >
-          {/* Header with 3-Lines Menu Dropdown + Close */}
+          {/* Header with Resize Presets + 3-Lines Menu Dropdown + Close */}
           <div className="relative flex items-center justify-between border-b border-stone-800 px-2.5 py-1.5">
             <div className="flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5 text-sky-300" />
@@ -464,6 +555,25 @@ export default function OnlineChat({
             </div>
 
             <div className="flex items-center gap-1">
+              {[
+                { label: 'S', w: 250, h: 110 },
+                { label: 'M', w: 330, h: 155 },
+                { label: 'L', w: 460, h: 250 },
+              ].map((pre) => (
+                <button
+                  key={pre.label}
+                  type="button"
+                  onClick={() => setChatSize({ w: pre.w, h: pre.h })}
+                  title={`Resize chat to ${pre.label}`}
+                  className={`flex h-6 w-5 cursor-pointer items-center justify-center border text-[9px] font-bold ${
+                    Math.abs(chatSize.w - pre.w) < 25 && Math.abs(chatSize.h - pre.h) < 25
+                      ? 'border-sky-400 bg-sky-500/25 text-sky-100'
+                      : 'border-stone-700 text-stone-400 hover:border-stone-400 hover:text-white'
+                  }`}
+                >
+                  {pre.label}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
@@ -489,7 +599,7 @@ export default function OnlineChat({
             </div>
 
             {menuOpen && (
-              <div className="absolute top-full right-0 z-50 mt-1 w-56 border border-stone-600 bg-[#0d1017] p-2 shadow-2xl">
+              <div className="absolute top-full right-0 z-50 mt-1 w-60 border border-stone-600 bg-[#0d1017] p-2 shadow-2xl">
                 <button
                   type="button"
                   onClick={toggleFilter}
@@ -500,6 +610,26 @@ export default function OnlineChat({
                     {prefs.chatFilter ? 'ON' : 'OFF'}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={toggleRephrase}
+                  disabled={!prefs.chatFilter}
+                  className="flex w-full cursor-pointer items-center justify-between border-t border-stone-800 px-2.5 py-2 text-left text-[11px] font-semibold uppercase hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <span>Nice-Word Rephrase</span>
+                  <span
+                    className={
+                      prefs.chatFilter && prefs.rephraseEnabled
+                        ? 'font-bold text-lime-300'
+                        : 'font-bold text-stone-400'
+                    }
+                  >
+                    {prefs.rephraseEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <div className="px-2.5 pb-1.5 text-[9px] text-stone-400">
+                  {TOTAL_REPHRASE_COUNT.toLocaleString()}+ friendly swaps for swears &amp; slang
+                </div>
                 <button
                   type="button"
                   onClick={toggleOsGif}
@@ -527,14 +657,16 @@ export default function OnlineChat({
             )}
           </div>
 
-          {/* Scrollable Chat History (auto-compacts while typing so OS or horizontal keyboard stays below it) */}
+          {/* Scrollable Chat History (user-resizeable & auto-compacts while typing) */}
           <div
             ref={feedRef}
-            className={`flex flex-col gap-1.5 overflow-y-auto px-2.5 py-2 text-[11px] select-text ${
-              chatFocused || softKbTarget === 'chat'
-                ? 'max-h-[min(calc(var(--app-h)*0.28),92px)] min-h-[48px]'
-                : 'max-h-[min(calc(var(--app-h)*0.34),160px)] min-h-[78px]'
-            }`}
+            style={{
+              height:
+                chatFocused || softKbTarget === 'chat'
+                  ? `min(${Math.min(chatSize.h, 96)}px, calc(var(--app-h) * 0.28))`
+                  : `min(${chatSize.h}px, calc(var(--app-h) * 0.62))`,
+            }}
+            className="flex min-h-[54px] flex-col gap-1.5 overflow-y-auto px-2.5 py-2 text-[11px] select-text"
           >
             {messages.length === 0 && (
               <div className="py-3 text-center text-[10px] italic text-stone-400">
@@ -543,7 +675,9 @@ export default function OnlineChat({
             )}
             {messages.map((m) => {
               const isSystem = m.senderId === 'system';
-              const displayText = prefs.chatFilter ? filterChatText(m.text) : m.text;
+              const displayText = prefs.chatFilter
+                ? filterChatText(m.text, prefs.rephraseEnabled)
+                : m.text;
               const safeMedia = m.gifUrl && isSafeMediaUrl(m.gifUrl).safe ? m.gifUrl : null;
               const safeAudio = m.audioUrl && isSafeAudioUrl(m.audioUrl).safe ? m.audioUrl : null;
               return (
@@ -677,7 +811,9 @@ export default function OnlineChat({
                   e.preventDefault();
                   void processSelectedFile(files[0], false).then((res) => {
                     if (!res) return;
-                    const textOut = prefs.chatFilter ? filterChatText(draft.trim()) : draft.trim();
+                    const textOut = prefs.chatFilter
+                      ? filterChatText(draft.trim(), prefs.rephraseEnabled)
+                      : draft.trim();
                     if (res.kind === 'image') onSendMessage(textOut, res.dataUrl);
                     else onSendMessage(textOut, undefined, res.dataUrl);
                     setDraft('');
@@ -715,6 +851,46 @@ export default function OnlineChat({
               <Send className="h-3.5 w-3.5" />
             </button>
           </form>
+
+          {/* Bottom-Left Drag-to-Resize Handle */}
+          <div
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const pt = toLandscapePoint(e.clientX, e.clientY);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              resizeRef.current = {
+                active: true,
+                pointerId: e.pointerId,
+                startX: pt.x,
+                startY: pt.y,
+                startW: chatSize.w,
+                startH: chatSize.h,
+              };
+            }}
+            onPointerMove={(e) => {
+              const r = resizeRef.current;
+              if (!r.active || r.pointerId !== e.pointerId) return;
+              e.stopPropagation();
+              const pt = toLandscapePoint(e.clientX, e.clientY);
+              const nextW = Math.max(220, Math.min(620, r.startW + (r.startX - pt.x)));
+              const nextH = Math.max(96, Math.min(440, r.startH + (pt.y - r.startY)));
+              setChatSize({ w: Math.round(nextW), h: Math.round(nextH) });
+            }}
+            onPointerUp={(e) => {
+              if (resizeRef.current.pointerId === e.pointerId) {
+                resizeRef.current.active = false;
+              }
+            }}
+            onPointerCancel={() => {
+              resizeRef.current.active = false;
+            }}
+            title="Drag corner to resize chat"
+            aria-label="Drag corner to resize chat"
+            className="absolute -bottom-1.5 -left-1.5 flex h-5 w-5 cursor-nesw-resize touch-none items-center justify-center border border-sky-400/80 bg-[#0d1017] text-[9px] font-black text-sky-300 shadow"
+          >
+            ↙
+          </div>
         </div>
       )}
 

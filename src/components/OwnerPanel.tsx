@@ -6,12 +6,17 @@ import {
   ChevronRight,
   Clock,
   Flag,
+  KeyRound,
   Lock,
+  MessageSquare,
   ShieldAlert,
   ShieldCheck,
   Skull,
+  Star,
+  Trash2,
   X,
 } from 'lucide-react';
+import CodesPanel from './CodesPanel';
 import { User } from '../firebase';
 import {
   ModerationRecord,
@@ -24,6 +29,14 @@ import {
   subscribeOwnerModerations,
   subscribeOwnerReports,
 } from '../game/moderationSync';
+import {
+  ServerComment,
+  ServerSummary,
+  deleteMyOnlineRoom,
+  deleteServerComment,
+  subscribeOnlineRooms,
+  subscribeServerComments,
+} from '../game/onlineSync';
 import {
   ASSETS,
   AnimatronicId,
@@ -81,10 +94,13 @@ export default function OwnerPanel({
 }: OwnerPanelProps) {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
-  const [bookPage, setBookPage] = useState<1 | 2>(1);
+  const [bookPage, setBookPage] = useState<1 | 2 | 3 | 4>(1);
 
   const [reports, setReports] = useState<PlayerReport[]>([]);
   const [moderations, setModerations] = useState<ModerationRecord[]>([]);
+  const [servers, setServers] = useState<ServerSummary[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [roomComments, setRoomComments] = useState<ServerComment[]>([]);
   const [targetUid, setTargetUid] = useState('');
   const [targetName, setTargetName] = useState('');
   const [actionReason, setActionReason] = useState('');
@@ -93,17 +109,20 @@ export default function OwnerPanel({
   const [modBusy, setModBusy] = useState(false);
   const [modFeedback, setModFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  const canSeeModerationPage = unlocked && isOwnerAccount(user);
+  const isOwner = isOwnerAccount(user);
+  const canSeeModerationPage = isOwner && unlocked;
 
   useEffect(() => {
     if (!open || !canSeeModerationPage) {
       setBookPage(1);
       setModFeedback(null);
+      setSelectedRoomId(null);
+      setRoomComments([]);
     }
   }, [open, canSeeModerationPage]);
 
   useEffect(() => {
-    if (!open || !canSeeModerationPage || bookPage !== 2 || !user) return;
+    if (!open || !canSeeModerationPage || (bookPage !== 2 && bookPage !== 4) || !user) return;
     const unsubReports = subscribeOwnerReports(user, setReports);
     const unsubMods = subscribeOwnerModerations(user, setModerations);
     return () => {
@@ -111,6 +130,23 @@ export default function OwnerPanel({
       unsubMods();
     };
   }, [open, canSeeModerationPage, bookPage, user]);
+
+  useEffect(() => {
+    if (!open || !canSeeModerationPage || bookPage !== 4 || !user) return;
+    const unsubRooms = subscribeOnlineRooms(user, (list) => {
+      setServers(list);
+      setSelectedRoomId((prev) => prev && list.some((r) => r.id === prev) ? prev : list[0]?.id ?? null);
+    });
+    return unsubRooms;
+  }, [open, canSeeModerationPage, bookPage, user]);
+
+  useEffect(() => {
+    if (!open || !canSeeModerationPage || bookPage !== 4 || !selectedRoomId) {
+      setRoomComments([]);
+      return;
+    }
+    return subscribeServerComments(selectedRoomId, setRoomComments);
+  }, [open, canSeeModerationPage, bookPage, selectedRoomId]);
 
   if (!open) return null;
 
@@ -206,11 +242,11 @@ export default function OwnerPanel({
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-2 backdrop-blur-[2px] sm:p-5"
       role="dialog"
-      aria-label="Owner Panel"
+      aria-label={isOwner ? 'Owner Panel' : 'Codes'}
     >
       <button
         type="button"
-        aria-label="Close Owner Panel"
+        aria-label={isOwner ? 'Close Owner Panel' : 'Close Codes'}
         onClick={onClose}
         className="absolute inset-0 cursor-pointer"
       />
@@ -219,7 +255,7 @@ export default function OwnerPanel({
       <div className="relative z-10 aspect-[524/308] w-[min(calc(var(--app-w)*0.94),calc(var(--app-h)*0.88*524/308),920px)]">
         <img
           src={ASSETS.ownerBook}
-          alt="Owner panel open book"
+          alt={isOwner ? 'Owner panel open book' : 'Codes open book'}
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_24px_55px_rgba(0,0,0,0.95)]"
         />
@@ -228,14 +264,19 @@ export default function OwnerPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Owner Panel"
+          aria-label={isOwner ? 'Close Owner Panel' : 'Close Codes'}
           className="absolute top-2 right-3 z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-stone-900/50 bg-[#2b1a0e]/85 text-amber-100 transition-colors hover:bg-[#422815]"
         >
           <X className="h-4 w-4" />
         </button>
 
-        {!unlocked ? (
-          /* Owner PIN Lock Screen written on parchment */
+        {!isOwner ? (
+          /* Non-owners see ONLY the numeric Codes screen — zero owner actions or info */
+          <div className="absolute inset-0 z-20 flex flex-col px-[10%] py-[7%] text-[#2a190c] sm:px-[12%] sm:py-[7.5%]">
+            <CodesPanel variant="parchment" />
+          </div>
+        ) : !unlocked ? (
+          /* Owner PIN Lock Screen written on parchment (shown ONLY to verified owner) */
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-10 text-center text-[#2b190d]">
             <Lock className="mb-2 h-7 w-7 text-[#4d2c15]" />
             <h2 className="font-display text-2xl font-bold tracking-wider uppercase sm:text-3xl">
@@ -265,6 +306,173 @@ export default function OwnerPanel({
                 Unlock
               </button>
             </form>
+          </div>
+        ) : bookPage === 4 && canSeeModerationPage ? (
+          /* PAGE 4 (STRICTLY OWNER-ONLY): Server Ratings, Comments & Server Reports */
+          <div className="absolute inset-0 z-20 grid grid-cols-2 px-[8%] py-[5%] text-[#2a190c] sm:px-[9%] sm:py-[5.5%]">
+            {/* LEFT PAGE: All Public Servers & Ratings */}
+            <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto pr-3 sm:pr-6">
+              <div className="flex items-center justify-between border-b border-[#5b3a1f]/45 pb-1">
+                <h2 className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wider text-[#261509] uppercase sm:text-lg">
+                  <Star className="h-3.5 w-3.5 fill-amber-700 text-amber-800" />
+                  <span>Servers &amp; Ratings</span>
+                </h2>
+                <span className="text-[9px] font-bold text-[#5b3a1f] uppercase">
+                  {servers.length} Live
+                </span>
+              </div>
+
+              <div className="flex-1 space-y-1 overflow-y-auto pr-1">
+                {servers.length === 0 ? (
+                  <p className="py-2 text-[10px] text-[#5c3d22]">No live servers found.</p>
+                ) : (
+                  servers.map((srv) => {
+                    const isSelected = selectedRoomId === srv.id;
+                    return (
+                      <div
+                        key={srv.id}
+                        className={`rounded border p-1.5 text-[10px] ${
+                          isSelected
+                            ? 'border-[#3d2310] bg-[#dfbe86]/95'
+                            : 'border-[#5b3a1f]/40 bg-[#f2dfc0]/80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 font-bold">
+                          <span className="truncate text-[#261509]">{srv.name}</span>
+                          <span className="shrink-0 text-[9px] uppercase text-[#5b3a1f]">
+                            {srv.mode}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1 text-[9px] text-[#4a2e1a]">
+                          <span className="truncate">Host: {srv.hostName}</span>
+                          <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-amber-900">
+                            <Star className="h-2.5 w-2.5 fill-amber-700 text-amber-800" />
+                            {(srv.ratingCount ?? 0) > 0 ? `${srv.ratingAvg} (${srv.ratingCount})` : '—'}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRoomId(srv.id)}
+                            className="cursor-pointer rounded border border-[#4a2e16] bg-[#4a2c16] px-1.5 py-0.5 text-[8px] font-bold text-amber-100 uppercase hover:bg-[#61391c]"
+                          >
+                            Comments
+                          </button>
+                          {!srv.permanent && (
+                            <button
+                              type="button"
+                              onClick={() => void deleteMyOnlineRoom(srv.id)}
+                              className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-red-900/60 bg-red-800/20 px-1.5 py-0.5 text-[8px] font-bold text-red-950 uppercase hover:bg-red-800/35"
+                            >
+                              <Trash2 className="h-2.5 w-2.5" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="mt-auto pt-1">
+                <button
+                  type="button"
+                  onClick={() => setBookPage(2)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#4a2e16] bg-[#e8cfa1] px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase hover:bg-[#d8b77e]"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Moderation</span>
+                </button>
+              </div>
+            </div>
+
+            {/* RIGHT PAGE: Selected Server Comments & Server Reports */}
+            <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto pl-3 sm:pl-6">
+              <div className="flex items-center justify-between border-b border-[#5b3a1f]/45 pb-1">
+                <h2 className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wider text-[#261509] uppercase sm:text-lg">
+                  <MessageSquare className="h-3.5 w-3.5 text-[#4a2c16]" />
+                  <span>Server Feedback</span>
+                </h2>
+                <span className="text-[9px] font-bold text-[#5b3a1f] uppercase">
+                  {roomComments.length} Comments
+                </span>
+              </div>
+
+              <div className="max-h-[55%] flex-1 space-y-1 overflow-y-auto pr-1">
+                {roomComments.length === 0 ? (
+                  <p className="py-2 text-[10px] text-[#5c3d22]">
+                    No comments on this server yet.
+                  </p>
+                ) : (
+                  roomComments.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-start justify-between gap-1 rounded border border-[#5b3a1f]/40 bg-[#f6e4c5]/90 p-1.5 text-[10px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[9px] font-bold text-[#261509]">{c.authorName}</div>
+                        <div className="break-words text-[9px] text-[#3f2612]">{c.text}</div>
+                      </div>
+                      {selectedRoomId && (
+                        <button
+                          type="button"
+                          onClick={() => void deleteServerComment(selectedRoomId, c.id)}
+                          aria-label="Delete server comment"
+                          className="shrink-0 cursor-pointer p-0.5 text-red-900 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-1 border-t border-[#5b3a1f]/40 pt-1.5">
+                <div className="text-[9px] font-bold tracking-wider text-[#4a2e1a] uppercase">
+                  Server Reports ({reports.filter((r) => r.reason.startsWith('[Server]')).length})
+                </div>
+                <div className="max-h-[82px] space-y-1 overflow-y-auto">
+                  {reports
+                    .filter((r) => r.reason.startsWith('[Server]'))
+                    .slice(0, 6)
+                    .map((r) => (
+                      <div
+                        key={r.id}
+                        className="rounded border border-[#7c2d12]/50 bg-[#efe0be]/85 p-1 text-[9px]"
+                      >
+                        <div className="font-bold text-[#6e241b]">
+                          {r.roomName} · {r.reason.replace('[Server] ', '')}
+                        </div>
+                        <div className="truncate text-[#3f2612]">
+                          by {r.reporterName}: {r.details || 'No extra details'}
+                        </div>
+                      </div>
+                    ))}
+                  {reports.filter((r) => r.reason.startsWith('[Server]')).length === 0 && (
+                    <p className="text-[9px] text-[#5c3d22]">No server reports filed.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : bookPage === 3 ? (
+          /* PAGE 3: Numeric Codes Page inside Owner Panel */
+          <div className="absolute inset-0 z-20 flex flex-col px-[9%] py-[6%] text-[#2a190c] sm:px-[10%] sm:py-[6.5%]">
+            <div className="min-h-0 flex-1">
+              <CodesPanel variant="parchment" />
+            </div>
+            <div className="mt-2 flex justify-start">
+              <button
+                type="button"
+                onClick={() => setBookPage(1)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#3d2310] bg-[#4a2c16] px-2.5 py-1 text-[10px] font-bold tracking-wider text-amber-100 uppercase hover:bg-[#613a1e]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Back to Owner Panel</span>
+              </button>
+            </div>
           </div>
         ) : bookPage === 2 && canSeeModerationPage ? (
           /* PAGE 2 (STRICTLY OWNER-ONLY): Reports Queue, Suspension w/ Date, Ban/PermBan/Unban, Appeals */
@@ -579,6 +787,18 @@ export default function OwnerPanel({
                   ))
                 )}
               </div>
+
+              <div className="mt-auto flex items-center justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setBookPage(4)}
+                  aria-label="Next page: Server Reviews and Feedback"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#3d2310] bg-[#4a2c16] px-2.5 py-1 text-[10px] font-bold tracking-wider text-amber-100 uppercase hover:bg-[#613a1e]"
+                >
+                  <span>Servers</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -746,7 +966,16 @@ export default function OwnerPanel({
 
               {/* Visible ONLY to verified Owner email (robloxnumber4work@gmail.com) */}
               {canSeeModerationPage && (
-                <div className="mt-auto flex justify-end pt-1">
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setBookPage(3)}
+                    aria-label="Open Codes page"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#3d2310] bg-[#efe0be] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#261509] uppercase hover:bg-[#d8b77e]"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>Codes</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setBookPage(2)}

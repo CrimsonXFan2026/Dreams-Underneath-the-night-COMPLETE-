@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Check, Compass, Lock, UserCog, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Compass, Lock, Sliders, UserCog, X } from 'lucide-react';
 import { hasBlockedTerms } from '../game/chatFilter';
 import { DEFAULT_AVATAR_SKIN_ID, getAvatarSkin } from '../game/avatarSkins';
+import HudLayoutEditor from './HudLayoutEditor';
 import {
   ANIMATRONIC_NAMES,
   AnimatronicId,
@@ -70,6 +71,7 @@ export default function OptionsExtrasModals({
   const [customMode, setCustomMode] = useState<'2d' | '3d'>('2d');
   const [usernameDraft, setUsernameDraft] = useState(options.lockedUsername || '');
   const [usernameFeedback, setUsernameFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
 
   useEffect(() => {
     if (modal === 'options') {
@@ -86,17 +88,22 @@ export default function OptionsExtrasModals({
     return () => window.clearInterval(id);
   }, [modal]);
 
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (modal === 'none') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [modal, onClose]);
+  }, [modal]);
 
   if (modal === 'none') return null;
 
@@ -117,7 +124,7 @@ export default function OptionsExtrasModals({
         <div
         role="dialog"
         aria-modal="true"
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/82 px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm"
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div className="max-h-[calc(var(--app-h)*0.92)] w-full max-w-lg overflow-y-auto border border-stone-700/80 bg-[#0d0c0e] p-4 text-stone-100 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between border-b border-stone-800 pb-2.5 sm:mb-5 sm:pb-3">
@@ -322,6 +329,25 @@ export default function OptionsExtrasModals({
               </div>
             )}
 
+            <div className="flex items-center justify-between gap-2 border-t border-stone-800/80 pt-3">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <Sliders className="h-3.5 w-3.5 text-amber-300" />
+                  <span>Button Remapping &amp; HUD Layout</span>
+                </div>
+                <div className="text-[10px] text-stone-400">
+                  Drag any button anywhere on screen &amp; remap keyboard keys
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLayoutEditorOpen(true)}
+                className="shrink-0 cursor-pointer border border-amber-400/75 bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-100 uppercase hover:bg-amber-500/35"
+              >
+                Remap
+              </button>
+            </div>
+
             <div className="border-t border-stone-800/80 pt-3">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5">
@@ -396,6 +422,7 @@ export default function OptionsExtrasModals({
             </div>
           )}
         </div>
+        <HudLayoutEditor open={layoutEditorOpen} onClose={() => setLayoutEditorOpen(false)} />
       </div>
     );
   }
@@ -404,7 +431,7 @@ export default function OptionsExtrasModals({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 px-[max(0.5rem,env(safe-area-inset-left))] py-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 px-[max(0.5rem,env(safe-area-inset-left))] py-[max(0.5rem,env(safe-area-inset-top))] sm:p-4"
     >
       <div className="flex max-h-[calc(var(--app-h)*0.92)] w-full max-w-4xl flex-col overflow-y-auto border border-stone-700/80 bg-[#0b0a0d] p-3 text-stone-100 shadow-2xl sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5 sm:mb-4 sm:pb-3">
@@ -431,7 +458,7 @@ export default function OptionsExtrasModals({
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
-                Modes
+                Modes{[modifiers.arMask, modifiers.fasterNights, modifiers.infinitePower, modifiers.aggressiveFoxy, modifiers.blackoutShift, modifiers.overclockedAi].filter(Boolean).length > 0 ? ` (${[modifiers.arMask, modifiers.fasterNights, modifiers.infinitePower, modifiers.aggressiveFoxy, modifiers.blackoutShift, modifiers.overclockedAi].filter(Boolean).length})` : ''}
               </button>
               <button
                 type="button"
@@ -740,7 +767,94 @@ export default function OptionsExtrasModals({
               </div>
             </div>
 
-            <div className="flex flex-col justify-between border border-sky-500/50 bg-sky-950/20 p-4">
+            <div className="flex flex-col justify-between border border-red-900/60 bg-black/65 p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-bold tracking-wide text-red-200 uppercase">
+                    Aggressive Foxy
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeModifiers({
+                        ...modifiers,
+                        aggressiveFoxy: !modifiers.aggressiveFoxy,
+                      })
+                    }
+                    className={`min-w-[68px] cursor-pointer border px-3 py-1 text-xs font-bold uppercase ${
+                      modifiers.aggressiveFoxy
+                        ? 'border-red-300 bg-red-500/25 text-red-100'
+                        : 'border-stone-700 text-stone-400 hover:border-stone-400'
+                    }`}
+                  >
+                    {modifiers.aggressiveFoxy ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-stone-400">
+                  Foxy sweeps hiding lockers much faster in 3D Free Roam and slashes your reaction window on the desk grate in 2D shifts.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between border border-amber-900/60 bg-black/65 p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-bold tracking-wide text-orange-200 uppercase">
+                    Blackout Shift
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeModifiers({
+                        ...modifiers,
+                        blackoutShift: !modifiers.blackoutShift,
+                      })
+                    }
+                    className={`min-w-[68px] cursor-pointer border px-3 py-1 text-xs font-bold uppercase ${
+                      modifiers.blackoutShift
+                        ? 'border-orange-300 bg-orange-500/25 text-orange-100'
+                        : 'border-stone-700 text-stone-400 hover:border-stone-400'
+                    }`}
+                  >
+                    {modifiers.blackoutShift ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-stone-400">
+                  Failing building transformers draw 45% more power across doors, cameras, and flashlight use.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between border border-fuchsia-900/60 bg-black/65 p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-bold tracking-wide text-fuchsia-200 uppercase">
+                    Overclocked AI
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeModifiers({
+                        ...modifiers,
+                        overclockedAi: !modifiers.overclockedAi,
+                      })
+                    }
+                    className={`min-w-[68px] cursor-pointer border px-3 py-1 text-xs font-bold uppercase ${
+                      modifiers.overclockedAi
+                        ? 'border-fuchsia-300 bg-fuchsia-500/25 text-fuchsia-100'
+                        : 'border-stone-700 text-stone-400 hover:border-stone-400'
+                    }`}
+                  >
+                    {modifiers.overclockedAi ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-stone-400">
+                  Overdrives every animatronic servo by 25%, speeding up hallway patrols and office pressure across 2D and 3D modes.
+                </p>
+              </div>
+            </div>
+
+            <div className="col-span-2 flex flex-col justify-between border border-sky-500/50 bg-sky-950/20 p-4">
               <div>
                 <div className="flex items-center gap-2">
                   <Compass className="h-5 w-5 text-sky-300" />

@@ -2,7 +2,7 @@ import { BedDouble, Briefcase, Building2, Check, Home, KeyRound, ShoppingBag, Sk
 import { InventoryItemId } from '../game/inventory';
 import { SHOP_CATALOG, ShopGearState, ShopItemId } from '../game/shop';
 
-export type ActiveBuildingModal = 'none' | 'work' | 'food' | 'house' | 'hotel' | 'shop';
+export type ActiveBuildingModal = 'none' | 'work' | 'food' | 'house' | 'hotel' | 'shop' | 'arcade' | 'codes' | 'sega';
 
 export interface FoodCatalogItem {
   id: InventoryItemId;
@@ -22,8 +22,8 @@ export const FOOD_CATALOG: FoodCatalogItem[] = [
 ];
 
 export const HOUSE_PRICE = 300;
-export const HOTEL_ROOM_PRICE = 35;
-export const HOTEL_OWN_PRICE = 650;
+export const HOTEL_ROOM_PRICE = 1500;
+export const HOTEL_OWN_PRICE = 5000;
 
 interface WorldInteractModalsProps {
   modal: ActiveBuildingModal;
@@ -44,6 +44,8 @@ interface WorldInteractModalsProps {
   onRentHotelRoom: () => void;
   onBuyHotel: () => void;
   onBuyGear: (itemId: ShopItemId) => void;
+  onGrabKnife?: () => void;
+  onOpenHotelElevator?: (view: 'elevator' | 'control') => void;
 }
 
 export default function WorldInteractModals({
@@ -65,8 +67,10 @@ export default function WorldInteractModals({
   onRentHotelRoom,
   onBuyHotel,
   onBuyGear,
+  onGrabKnife,
+  onOpenHotelElevator,
 }: WorldInteractModalsProps) {
-  if (modal === 'none') return null;
+  if (modal === 'none' || modal === 'arcade' || modal === 'codes' || modal === 'sega') return null;
 
   return (
     <div
@@ -152,7 +156,7 @@ export default function WorldInteractModals({
                   {workingRp ? 'Clock Out (Work RP Active)' : 'Work RP (Live Pizzeria)'}
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-stone-300">
-                  Stay in this live world so everyone still sees you! Walk in and out the open doors anytime, earn +$15 shift ticks, and watch out: <strong>the animatronics can hunt &amp; kill you even in RP</strong> (Flashlight &amp; Mask ready)!
+                  Stay in this live world so everyone still sees you move! Walk in and out the open doors anytime, earn +$15 shift ticks, and remember: <strong>animatronics can&apos;t kill players or each other unless they hold a Knife</strong>!
                 </p>
               </div>
               <button
@@ -278,13 +282,13 @@ export default function WorldInteractModals({
             <div className="flex flex-col justify-between border border-sky-400/60 bg-sky-950/20 p-4">
               <div>
                 <div className="text-[10px] font-bold tracking-wider text-sky-300 uppercase">
-                  {ownedHotel ? 'VIP Owner Suite' : 'Instant Room Key'}
+                  {ownedHotel ? 'VIP Owner Suite' : 'Private Suite Key'}
                 </div>
                 <h3 className="mt-1 font-display text-xl font-bold text-white uppercase">
-                  {ownedHotel ? 'Stay in VIP Suite (FREE)' : `Book Hotel Room · $${HOTEL_ROOM_PRICE}`}
+                  {ownedHotel ? 'Claim / Stay VIP Suite (FREE)' : `Get Hotel Room · $${HOTEL_ROOM_PRICE.toLocaleString()}`}
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-stone-300">
-                  Rest in the plush Fazbear Grand Hotel suites to restore your Energy to 100% and Hunger +20%.
+                  Pay <strong>${HOTEL_ROOM_PRICE.toLocaleString()}</strong> to claim a private 3D hotel suite (Floors 2–33), restore Energy to 100%, and lock out other players online!
                 </p>
               </div>
               <button
@@ -296,10 +300,10 @@ export default function WorldInteractModals({
                 <KeyRound className="h-4 w-4" />
                 <span>
                   {ownedHotel
-                    ? 'Rest in VIP Suite (Free)'
+                    ? 'Claim / Rest VIP Suite (Free)'
                     : cash < HOTEL_ROOM_PRICE
-                    ? `Need $${HOTEL_ROOM_PRICE}`
-                    : `Buy Room Stay ($${HOTEL_ROOM_PRICE})`}
+                    ? `Need $${HOTEL_ROOM_PRICE.toLocaleString()}`
+                    : `Pay $${HOTEL_ROOM_PRICE.toLocaleString()} for Room`}
                 </span>
               </button>
             </div>
@@ -332,6 +336,27 @@ export default function WorldInteractModals({
                 </button>
               )}
             </div>
+
+            {onOpenHotelElevator && (
+              <div className="col-span-2 grid grid-cols-1 gap-2 border-t border-stone-800 pt-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenHotelElevator('elevator')}
+                  className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border border-amber-300 bg-amber-600/35 font-display text-sm font-bold tracking-wider text-amber-100 uppercase hover:bg-amber-500/50"
+                >
+                  <Building2 className="h-4 w-4" />
+                  <span>Walk to 3D Elevator (1–33F)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenHotelElevator('control')}
+                  className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border border-orange-400 bg-orange-600/30 font-display text-sm font-bold tracking-wider text-orange-100 uppercase hover:bg-orange-500/45"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  <span>Walk to 3D Mechanic Control Room</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -402,6 +427,33 @@ export default function WorldInteractModals({
                 </div>
               );
             })}
+            {onGrabKnife && (
+              <div className="flex flex-col justify-between border border-red-500/65 bg-red-950/20 p-3">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-base font-bold tracking-wide text-red-100 uppercase">
+                      Knife
+                    </h3>
+                    <span className="shrink-0 bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-200 uppercase">
+                      Free
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-red-200/90">
+                    Equip in your inventory to attack.
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-stone-300">
+                    Animatronics cannot kill each other or players without holding a Knife.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onGrabKnife}
+                  className="mt-3 min-h-[36px] w-full cursor-pointer border border-red-400/75 bg-red-600/35 font-display text-xs font-bold tracking-wider text-red-100 uppercase hover:bg-red-500/50"
+                >
+                  Put Knife in Bag
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

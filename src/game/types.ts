@@ -6,6 +6,8 @@ export type GameScreen =
   | 'FREE_ROAM'
   | 'FREEDOM'
   | 'LOADING_WORK'
+  | 'LOADING_FREEDOM'
+  | 'LOADING_FREEROAM'
   | 'ONLINE_BROWSER'
   | 'ONLINE_GAME'
   | 'JUMPSCARE'
@@ -86,6 +88,9 @@ export interface ExtraModifiers {
   arMask: boolean;
   fasterNights: boolean;
   infinitePower: boolean;
+  aggressiveFoxy?: boolean;
+  blackoutShift?: boolean;
+  overclockedAi?: boolean;
 }
 
 export interface FreedomStats {

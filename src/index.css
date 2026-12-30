@@ -30,59 +30,138 @@
     overscroll-behavior: none;
     touch-action: manipulation;
   }
+  html:not(.desktop-os) body {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #030304;
+    -webkit-text-size-adjust: 100%;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
-/* Force horizontal landscape automatically on mobile even if OS refuses orientation.lock
-   (never rotates Chromebooks or desktop browsers when resizing or split-screening) */
+/* Force horizontal landscape fullscreen automatically on ALL iOS (old 9-15.3,
+   newer 15.4-18+, and future 19+/26+) and mobile devices using left: 100% +
+   rotate(90deg) around origin (0, 0) — avoids WebKit translateY(-100%) bugs. */
+html.forced-landscape:not(.desktop-os) {
+  --app-w: 100vh;
+  --app-w: 100dvh;
+  --app-h: 100vw;
+  --app-h: 100dvw;
+}
+
+html.forced-landscape:not(.desktop-os) #root {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  width: 100vh;
+  width: 100dvh;
+  width: var(--app-w);
+  height: 100vw;
+  height: 100dvw;
+  height: var(--app-h);
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transform: rotate(90deg);
+  transform: rotate(90deg);
+  overflow: hidden;
+  background-color: #030304;
+}
+
+html.forced-landscape:not(.desktop-os) .h-dvh,
+html.forced-landscape:not(.desktop-os) .h-screen {
+  height: 100% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .min-h-dvh,
+html.forced-landscape:not(.desktop-os) .min-h-screen {
+  min-height: 100% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .w-dvw,
+html.forced-landscape:not(.desktop-os) .w-screen {
+  width: 100% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .max-h-\[94dvh\] {
+  max-height: 94% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .max-h-\[92dvh\] {
+  max-height: 92% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .max-h-\[90dvh\],
+html.forced-landscape:not(.desktop-os) .max-h-\[90vh\] {
+  max-height: 90% !important;
+}
+
+html.forced-landscape:not(.desktop-os) .max-h-\[88vh\] {
+  max-height: 88% !important;
+}
+
 @media (orientation: portrait) {
-  html:not(.desktop-os) {
+  html:not(.desktop-os):not(.hardware-landscape) {
     --app-w: 100vh;
     --app-w: 100dvh;
     --app-h: 100vw;
     --app-h: 100dvw;
   }
 
-  html:not(.desktop-os) #root {
+  html:not(.desktop-os):not(.hardware-landscape) #root {
     position: fixed;
     top: 0;
-    left: 0;
-    width: 100dvh !important;
-    height: 100dvw !important;
-    transform: rotate(90deg) translateY(-100%);
-    transform-origin: top left;
+    left: 100%;
+    width: 100vh;
+    width: 100dvh;
+    width: var(--app-w);
+    height: 100vw;
+    height: 100dvw;
+    height: var(--app-h);
+    -webkit-transform-origin: 0 0;
+    transform-origin: 0 0;
+    -webkit-transform: rotate(90deg);
+    transform: rotate(90deg);
     overflow: hidden;
+    background-color: #030304;
   }
 
-  html:not(.desktop-os) .h-dvh,
-  html:not(.desktop-os) .h-screen {
-    height: 100dvw !important;
+  html:not(.desktop-os):not(.hardware-landscape) .h-dvh,
+  html:not(.desktop-os):not(.hardware-landscape) .h-screen {
+    height: 100% !important;
   }
 
-  html:not(.desktop-os) .min-h-dvh,
-  html:not(.desktop-os) .min-h-screen {
-    min-height: 100dvw !important;
+  html:not(.desktop-os):not(.hardware-landscape) .min-h-dvh,
+  html:not(.desktop-os):not(.hardware-landscape) .min-h-screen {
+    min-height: 100% !important;
   }
 
-  html:not(.desktop-os) .w-dvw,
-  html:not(.desktop-os) .w-screen {
-    width: 100dvh !important;
+  html:not(.desktop-os):not(.hardware-landscape) .w-dvw,
+  html:not(.desktop-os):not(.hardware-landscape) .w-screen {
+    width: 100% !important;
   }
 
-  html:not(.desktop-os) .max-h-\[94dvh\] {
-    max-height: calc(100dvw * 0.94) !important;
+  html:not(.desktop-os):not(.hardware-landscape) .max-h-\[94dvh\] {
+    max-height: 94% !important;
   }
 
-  html:not(.desktop-os) .max-h-\[92dvh\] {
-    max-height: calc(100dvw * 0.92) !important;
+  html:not(.desktop-os):not(.hardware-landscape) .max-h-\[92dvh\] {
+    max-height: 92% !important;
   }
 
-  html:not(.desktop-os) .max-h-\[90dvh\],
-  html:not(.desktop-os) .max-h-\[90vh\] {
-    max-height: calc(100dvw * 0.9) !important;
+  html:not(.desktop-os):not(.hardware-landscape) .max-h-\[90dvh\],
+  html:not(.desktop-os):not(.hardware-landscape) .max-h-\[90vh\] {
+    max-height: 90% !important;
   }
 
-  html:not(.desktop-os) .max-h-\[88vh\] {
-    max-height: calc(100dvw * 0.88) !important;
+  html:not(.desktop-os):not(.hardware-landscape) .max-h-\[88vh\] {
+    max-height: 88% !important;
   }
 }
 
@@ -165,4 +244,33 @@
 /* Clean sprite compositing onto dark office/camera scenes */
 .sprite-blend {
   mix-blend-mode: lighten;
+}
+
+/* Rolling VHS horizontal tracking interference strip inside CRT monitors */
+@keyframes crt-tracking {
+  0% { transform: translateY(-25%); opacity: 0.28; }
+  45% { opacity: 0.42; }
+  100% { transform: translateY(115%); opacity: 0.24; }
+}
+
+.crt-tracking-bar {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 35%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.05) 68%,
+    transparent 100%
+  );
+  animation: crt-tracking 3.8s linear infinite;
+}
+
+/* Low-power crimson/amber emergency warning rim */
+@keyframes emergency-rim {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.72; }
+}
+
+.emergency-vignette-pulse {
+  animation: emergency-rim 1.5s ease-in-out infinite;
 }

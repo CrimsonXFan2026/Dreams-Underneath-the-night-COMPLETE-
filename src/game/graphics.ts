@@ -20,12 +20,12 @@ export function applyGraphicsQuality(opts: {
     renderer.setPixelRatio(0.8);
     renderer.shadowMap.enabled = false;
     scene.environment = null;
-    camera.far = Math.min(baseFar, 115);
+    camera.far = Math.min(baseFar, 280);
   } else if (quality === 'medium') {
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(dpr, 1.25));
     renderer.shadowMap.enabled = false;
     scene.environment = darkOut ? null : envTex;
-    camera.far = Math.min(baseFar, 165);
+    camera.far = Math.min(baseFar, 460);
   } else {
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(dpr, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;

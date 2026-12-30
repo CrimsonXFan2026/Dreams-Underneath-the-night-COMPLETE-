@@ -225,19 +225,30 @@ export default function CameraMonitor({
               </div>
             )}
 
-            {/* Static noise & scanlines */}
+            {/* Static noise, CRT tracking bar & glass curvature sheen */}
             <div
               className={`vhs-static pointer-events-none absolute inset-0 transition-opacity duration-100 ${
                 camSwitchBlip ? 'bg-emerald-200/35 opacity-100' : 'opacity-45'
               }`}
             />
+            <div className="crt-tracking-bar pointer-events-none absolute inset-x-0 top-0 h-8" />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 48%, rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.48) 100%), linear-gradient(135deg, rgba(255,255,255,0.06) 0%, transparent 28%)',
+              }}
+            />
+            {camFlashActive && (
+              <div className="pointer-events-none absolute inset-0 bg-emerald-100/20" />
+            )}
             {scanlines && <div className="crt-scanlines pointer-events-none absolute inset-0" />}
 
             {/* Minimal CRT Header Overlay */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent px-2.5 py-1.5 text-[10px] font-semibold tracking-wider text-emerald-300">
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent px-2.5 py-1.5 text-[10px] font-semibold tracking-wider text-emerald-300">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                CAM {camDef.code} · {camDef.label}
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500" />
+                <span>REC · CAM {camDef.code} · {camDef.label}</span>
               </span>
               <span className="tabular-nums text-emerald-200/90">
                 N{night} · {timeLabel}

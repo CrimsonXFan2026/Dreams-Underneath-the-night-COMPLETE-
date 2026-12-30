@@ -20,8 +20,9 @@ import DeathScreen from './components/DeathScreen';
 import FreedomMode, { FreedomStats } from './components/FreedomMode';
 import FreeRoamMode from './components/FreeRoamMode';
 import JumpscareView from './components/JumpscareView';
-import LandscapeGuard from './components/LandscapeGuard';
+import LandscapeGuard, { requestLandscapeLock as enforceLandscapeFullscreen } from './components/LandscapeGuard';
 import LoadingScreen from './components/LoadingScreen';
+import { LockerStealthHud } from './components/LockerStealthHud';
 import MaskOverlay from './components/MaskOverlay';
 import OnlineBrowser, { OnlineJoinConfig } from './components/OnlineBrowser';
 import OnlineMode from './components/OnlineMode';
@@ -34,6 +35,14 @@ import VentMonitor from './components/VentMonitor';
 import { User, auth, loadCloudSave, onAuthStateChanged, saveCloudSave } from './firebase';
 import { audioEngine } from './game/audio';
 import { DEFAULT_AVATAR_SKIN_ID, isValidAvatarSkinId } from './game/avatarSkins';
+import {
+  MillenniumState,
+  loadMillenniumState,
+  recordMillenniumStat,
+  subscribeMillenniumState,
+} from './game/millenniumCatalog';
+import { isOwnerAccount } from './game/moderationSync';
+import { syncPlayerNameEverywhere } from './game/onlineSync';
 import { ShopGearState, loadShopGear, saveShopGear } from './game/shop';
 import {
   ASSETS,
@@ -182,7 +191,14 @@ export default function App() {
     arMask: false,
     fasterNights: false,
     infinitePower: false,
+    aggressiveFoxy: false,
+    blackoutShift: false,
+    overclockedAi: false,
   });
+  const [millenniumSt, setMillenniumSt] = useState<MillenniumState>(() => loadMillenniumState());
+  useEffect(() => {
+    return subscribeMillenniumState(setMillenniumSt);
+  }, []);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => {
     try {
@@ -256,6 +272,17 @@ export default function App() {
   const [foxyGrateTimer, setFoxyGrateTimer] = useState(FOXY_GRATE_TIME_SECONDS);
   const [foxyFlashHits, setFoxyFlashHits] = useState(0);
   const [foxyBurstPulse, setFoxyBurstPulse] = useState(false);
+  const [officeHoldBreath, setOfficeHoldBreath] = useState(false);
+  const [officeBreathLevel, setOfficeBreathLevel] = useState(100);
+  const [officeSawHideMsg, setOfficeSawHideMsg] = useState<string | null>(null);
+  const [officeRehideCooldown, setOfficeRehideCooldown] = useState(0);
+  const [officeMotionAlert, setOfficeMotionAlert] = useState<string | null>(null);
+  const officeBreathRef = useRef(100);
+  const officeHoldRef = useRef(false);
+  const officeHeartbeatRef = useRef(0);
+  const officeBreathStatRef = useRef(0);
+  const officeRehideRef = useRef(0);
+  const officeMotionTimerRef = useRef(0);
 
   const noticeTimeoutRef = useRef<number | null>(null);
   const camFlashTimeoutRef = useRef<number | null>(null);
@@ -356,6 +383,34 @@ export default function App() {
       return { ...prev, fizzyPacks: Math.max(0, prev.fizzyPacks - 1) };
     });
   }, []);
+
+  const handleUpdateOptions = useCallback(
+    (next: GameOptions) => {
+      const prevName = options.lockedUsername?.trim().slice(0, 20) || '';
+      const nextName = next.lockedUsername?.trim().slice(0, 20) || '';
+      setOptions(next);
+      if (nextName.length >= 2 && nextName !== prevName) {
+        setOnlineConfig((prev) => (prev ? { ...prev, playerName: nextName } : prev));
+        setReturnOnlineConfig((prev) => (prev ? { ...prev, playerName: nextName } : prev));
+        if (user) {
+          const activeRoomId = onlineConfig?.roomId || returnOnlineConfig?.roomId;
+          void syncPlayerNameEverywhere(user, nextName, activeRoomId).catch(() => {});
+          if (user.emailVerified && cloudLoadedUidRef.current === user.uid) {
+            const nextHash = JSON.stringify({ progress, freedomStats, options: next, shopGear });
+            lastSavedHashRef.current = nextHash;
+            void saveCloudSave(user, { progress, freedomStats, options: next, shopGear }).catch(() => {});
+          }
+        } else {
+          try {
+            window.localStorage.setItem('dutn_online_name_v1', nextName);
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
+    },
+    [freedomStats, onlineConfig?.roomId, options.lockedUsername, progress, returnOnlineConfig?.roomId, shopGear, user]
+  );
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -512,6 +567,11 @@ export default function App() {
     setFoxyGrateActive(false);
     setFoxyGrateTimer(FOXY_GRATE_TIME_SECONDS);
     setFoxyFlashHits(0);
+    setOfficeSawHideMsg(null);
+    setOfficeMotionAlert(null);
+    setOfficeRehideCooldown(0);
+    officeRehideRef.current = 0;
+    officeMotionTimerRef.current = 0;
     setOverlayModal('none');
     setPaused(false);
     setIsTestJumpscare(false);
@@ -520,16 +580,7 @@ export default function App() {
   }, [modifiers.infinitePower]);
 
   const requestLandscapeLock = useCallback(() => {
-    try {
-      const orientation = window.screen.orientation as ScreenOrientation & {
-        lock?: (type: string) => Promise<void>;
-      };
-      if (orientation && typeof orientation.lock === 'function') {
-        void orientation.lock('landscape').catch(() => {});
-      }
-    } catch {
-      // Ignore if unsupported by browser
-    }
+    void enforceLandscapeFullscreen(true, true);
   }, []);
 
   // Play the 8:00 AM Stage Act Clear WAV first, and show buttons ONLY after it finishes!
@@ -578,7 +629,7 @@ export default function App() {
       setAnimatronics(list);
       if (mode === '3d') {
         setOwnerOpen(false);
-        setScreen('FREE_ROAM');
+        setScreen('LOADING_FREEROAM');
       } else {
         setScreen('PLAYING');
         showNotice(`Custom Night · 2D · ${list.length} Active`, 2600);
@@ -587,16 +638,42 @@ export default function App() {
     [requestLandscapeLock, resetCommonNightState, showNotice]
   );
 
-  const startFreeRoam = useCallback(() => {
+  const enterFreeRoamNow = useCallback(() => {
     requestLandscapeLock();
     audioEngine.unlock();
     audioEngine.startAmbience();
     audioEngine.playClick(480, 0.08, 0.1);
     setOwnerOpen(false);
     resetCommonNightState();
-    setAnimatronics((prev) => (prev.length > 0 ? prev : createInitialAnimatronics(Math.max(1, night), options.difficulty)));
+    setAnimatronics((prev) =>
+      prev.length > 0 ? prev : createInitialAnimatronics(Math.max(1, night), options.difficulty)
+    );
     setScreen('FREE_ROAM');
   }, [night, options.difficulty, requestLandscapeLock, resetCommonNightState]);
+
+  const startFreeRoam = useCallback(() => {
+    requestLandscapeLock();
+    audioEngine.unlock();
+    audioEngine.playClick(480, 0.08, 0.1);
+    setOwnerOpen(false);
+    resetCommonNightState();
+    setAnimatronics((prev) =>
+      prev.length > 0 ? prev : createInitialAnimatronics(Math.max(1, night), options.difficulty)
+    );
+    setScreen('LOADING_FREEROAM');
+  }, [night, options.difficulty, requestLandscapeLock, resetCommonNightState]);
+
+  const enterFreedomNow = useCallback(() => {
+    requestLandscapeLock();
+    audioEngine.unlock();
+    audioEngine.stopAmbience();
+    setOwnerOpen(false);
+    setOverlayModal('none');
+    setPaused(false);
+    setStartedFromFreedom(false);
+    setReturnOnlineConfig(null);
+    setScreen('FREEDOM');
+  }, [requestLandscapeLock]);
 
   const enterFreedomWorld = useCallback(() => {
     requestLandscapeLock();
@@ -608,7 +685,7 @@ export default function App() {
     setPaused(false);
     setStartedFromFreedom(false);
     setReturnOnlineConfig(null);
-    setScreen('FREEDOM');
+    setScreen('LOADING_FREEDOM');
   }, [requestLandscapeLock]);
 
   const startFreedom = useCallback(() => {
@@ -646,19 +723,23 @@ export default function App() {
     [requestLandscapeLock]
   );
 
-  const handleUnlockOwner = useCallback((pin: string) => {
-    if (pin === OWNER_PIN) {
-      setOwnerUnlocked(true);
-      try {
-        window.localStorage.setItem(OWNER_KEY, '1');
-      } catch {
-        // ignore storage errors
+  const handleUnlockOwner = useCallback(
+    (pin: string) => {
+      if (!isOwnerAccount(user)) return false;
+      if (pin === OWNER_PIN) {
+        setOwnerUnlocked(true);
+        try {
+          window.localStorage.setItem(OWNER_KEY, '1');
+        } catch {
+          // ignore storage errors
+        }
+        audioEngine.playClick(640, 0.08, 0.1);
+        return true;
       }
-      audioEngine.playClick(640, 0.08, 0.1);
-      return true;
-    }
-    return false;
-  }, []);
+      return false;
+    },
+    [user]
+  );
 
   const handleOwnerUnlockAllNights = useCallback(() => {
     const nextProg: SavedProgress = {
@@ -791,6 +872,7 @@ export default function App() {
 
     const targetDoor = s.view === 'FRONT' ? 'OFFICE_FRONT' : 'OFFICE_RIGHT';
 
+    let stunnedNow = 0;
     setAnimatronics((prev) =>
       prev.map((bot) => {
         if (bot.location !== targetDoor) return bot;
@@ -803,6 +885,7 @@ export default function App() {
 
         // Flashing any stun-able or flash-repel animatronic holds them 10 seconds longer, THEN they leave!
         if (bot.stunTimer <= 0.2 || !bot.leaveAfterStun) {
+          stunnedNow++;
           audioEngine.playFlashStun();
           showNotice(`${bot.name} stunned — stays 10s then leaves`, 2200);
         }
@@ -815,6 +898,7 @@ export default function App() {
         };
       })
     );
+    if (stunnedNow > 0) recordMillenniumStat('botsFlashed', stunnedNow);
   }, [markPlayerAction, showNotice]);
 
   const releaseFlashlight = useCallback(() => {
@@ -847,12 +931,48 @@ export default function App() {
       showNotice('Foxy has the grate — spam Flash!', 1400);
       return;
     }
+    if (!s.hiding && officeRehideRef.current > 0.05) {
+      showNotice(`Desk latch cooling (${officeRehideRef.current.toFixed(1)}s)`, 1200);
+      return;
+    }
     if (s.maskOn) setMaskOn(false);
     if (s.camerasOpen) setCamerasOpen(false);
     if (s.ventsOpen) setVentsOpen(false);
     setFlashlightOn(false);
     audioEngine.playLocker();
-    setHiding((prev) => !prev);
+    setOfficeHoldBreath(false);
+    officeHoldRef.current = false;
+    setHiding((prev) => {
+      const entering = !prev;
+      if (entering) {
+        recordMillenniumStat('lockersHidden', 1);
+        const foxy = s.animatronics.find((a) => a.id === 'foxy');
+        const foxySaw =
+          foxy &&
+          foxy.stunTimer <= 0 &&
+          foxy.location !== 'GONE_NIGHT' &&
+          (foxy.location === 'OFFICE_FRONT' ||
+            foxy.location === 'OFFICE_RIGHT' ||
+            foxy.location === 'CAM_2B');
+        if (foxySaw) {
+          audioEngine.playLockerBang();
+          setOfficeSawHideMsg('Foxy saw you hide! He is coming straight for the grate!');
+          showNotice('Foxy saw you hide — get ready to FLASH!', 2600);
+          setFoxyGrateActive(true);
+          setFoxyGrateTimer(
+            Math.max(4.0, FOXY_GRATE_TIME_SECONDS - (s.modifiers.aggressiveFoxy ? 2.2 : 1.2))
+          );
+          setFoxyFlashHits(0);
+        } else {
+          setOfficeSawHideMsg(null);
+        }
+      } else {
+        setOfficeSawHideMsg(null);
+        officeRehideRef.current = 1.8;
+        setOfficeRehideCooldown(1.8);
+      }
+      return entering;
+    });
   }, [markPlayerAction, showNotice]);
 
   const toggleCameras = useCallback(() => {
@@ -1015,9 +1135,11 @@ export default function App() {
     if (camFlashTimeoutRef.current) window.clearTimeout(camFlashTimeoutRef.current);
     camFlashTimeoutRef.current = window.setTimeout(() => setCamFlashActive(false), 650);
 
+    let camFlashed = 0;
     setAnimatronics((prev) =>
       prev.map((bot) => {
         if (bot.location !== activeCam) return bot;
+        camFlashed++;
         if (bot.id === 'foxy') {
           showNotice('Foxy spotted & stalled!', 1600);
           return { ...bot, stunTimer: Math.max(bot.stunTimer, STUN_DURATION_SECONDS), flashAnimTimer: 1 };
@@ -1025,6 +1147,7 @@ export default function App() {
         return { ...bot, stunTimer: Math.max(bot.stunTimer, 6), flashAnimTimer: 0.9 };
       })
     );
+    if (camFlashed > 0) recordMillenniumStat('botsFlashed', camFlashed);
   }, [activeCam, markPlayerAction, showNotice]);
 
   // Keyboard bindings
@@ -1042,6 +1165,9 @@ export default function App() {
         pulseFlashlight();
       } else if (key === 'm' || key === 'shift') {
         toggleMask();
+      } else if (key === 'b' && stateRef.current.hiding) {
+        officeHoldRef.current = true;
+        setOfficeHoldBreath(true);
       } else if (key === 'h' || key === 'e' || key === 's' || key === 'arrowdown') {
         toggleHiding();
       } else if (key === 'c' || key === 'tab') {
@@ -1073,6 +1199,10 @@ export default function App() {
     const onKeyUp = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (key === 'f' || e.code === 'Space') releaseFlashlight();
+      if (key === 'b') {
+        officeHoldRef.current = false;
+        setOfficeHoldBreath(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1145,8 +1275,9 @@ export default function App() {
         if (closedVentCount > 0) drainRate += closedVentCount * 1.15 * cryoMult;
 
         if (drainRate > 0) {
+          const blackoutMult = s.modifiers.blackoutShift ? 1.45 : 1.0;
           setBattery((b) => {
-            const nb = Math.max(0, b - dt * drainRate);
+            const nb = Math.max(0, b - dt * drainRate * blackoutMult);
             if (nb <= 0.1) {
               setFlashlightOn(false);
               setVentDoorsClosed({ west: false, east: false });
@@ -1259,6 +1390,61 @@ export default function App() {
         setMiniSpawnTimer(mTimer);
       }
 
+      // Re-hide cooldown & Motion alert decay
+      if (officeRehideRef.current > 0) {
+        officeRehideRef.current = Math.max(0, officeRehideRef.current - dt);
+        setOfficeRehideCooldown(officeRehideRef.current);
+      }
+      if (officeMotionTimerRef.current > 0) {
+        officeMotionTimerRef.current = Math.max(0, officeMotionTimerRef.current - dt);
+        if (officeMotionTimerRef.current === 0) setOfficeMotionAlert(null);
+      }
+
+      // Night Office Hold-Your-Breath & proximity heartbeat while hiding
+      let breathGaspedThisFrame = false;
+      if (s.hiding) {
+        if (officeHoldRef.current) {
+          const stealthPerk = millenniumSt.activeStealthPerkUntil > Date.now();
+          officeBreathRef.current = Math.max(0, officeBreathRef.current - dt * (stealthPerk ? 11 : 18));
+          setOfficeBreathLevel(officeBreathRef.current);
+          officeBreathStatRef.current += dt;
+          if (officeBreathStatRef.current >= 1) {
+            const whole = Math.floor(officeBreathStatRef.current);
+            officeBreathStatRef.current -= whole;
+            recordMillenniumStat('breathSeconds', whole);
+          }
+          if (officeBreathRef.current <= 0.5) {
+            officeHoldRef.current = false;
+            setOfficeHoldBreath(false);
+            breathGaspedThisFrame = true;
+            audioEngine.playBreathGasp();
+            setOfficeSawHideMsg('YOU GASPED LOUDLY! Office bots heard you!');
+            showNotice('You gasped loudly! An animatronic heard you!', 2200);
+          }
+        } else if (officeBreathRef.current < 100) {
+          officeBreathRef.current = Math.min(100, officeBreathRef.current + dt * 24);
+          setOfficeBreathLevel(officeBreathRef.current);
+        }
+
+        const dangerBot = s.animatronics.some(
+          (a) =>
+            a.location === 'OFFICE_FRONT' ||
+            a.location === 'OFFICE_RIGHT' ||
+            a.passingBy
+        );
+        if (dangerBot || s.foxyGrateActive) {
+          officeHeartbeatRef.current += dt;
+          const beatEvery = s.foxyGrateActive ? 0.56 : 0.92;
+          if (officeHeartbeatRef.current >= beatEvery) {
+            officeHeartbeatRef.current = 0;
+            audioEngine.playHeartbeat(s.foxyGrateActive ? 0.95 : 0.55);
+          }
+        }
+      } else if (officeBreathRef.current < 100) {
+        officeBreathRef.current = 100;
+        setOfficeBreathLevel(100);
+      }
+
       // Foxy under-desk grate ambush countdown
       if (s.foxyGrateActive) {
         setFoxyGrateTimer((t) => {
@@ -1282,6 +1468,8 @@ export default function App() {
       let lethalAttacker: AnimatronicId | null = null;
       let startFoxyGrate = false;
 
+      const aiRateMult = s.modifiers.overclockedAi ? 1.25 : 1.0;
+
       setAnimatronics((prev) =>
         prev.map((bot) => {
           if (bot.location === 'GONE_NIGHT') return bot;
@@ -1297,7 +1485,7 @@ export default function App() {
           let passProgress = bot.passProgress;
 
           if (passingBy) {
-            passProgress += dt * 0.42;
+            passProgress += dt * (officeHoldRef.current ? 0.36 : 0.44);
             if (passProgress >= 1) {
               return {
                 ...bot,
@@ -1343,7 +1531,7 @@ export default function App() {
                 startFoxyGrate = true;
                 return { ...bot, stunTimer, flashAnimTimer, attackTimer: 0 };
               }
-              attackTimer += dt;
+              attackTimer += dt * (s.modifiers.aggressiveFoxy ? 1.3 : 1.0) * aiRateMult;
               const foxyLimit = s.night >= 4 ? 6.0 : 8.5;
               if (attackTimer >= foxyLimit) lethalAttacker = 'foxy';
               return { ...bot, stunTimer, flashAnimTimer, attackTimer };
@@ -1351,13 +1539,13 @@ export default function App() {
 
             // Nightmare Cupcake special: hiding stops him ONLY in vents/before entering office!
             if (bot.id === 'cupcake') {
-              attackTimer += dt;
+              attackTimer += dt * aiRateMult;
               if (attackTimer >= 6.5) lethalAttacker = 'cupcake';
               return { ...bot, stunTimer, flashAnimTimer, attackTimer };
             }
 
-            // Hiding stops this animatronic (Freddy, Bonnie, Chica, Nightmare Freddy, Nightmare Bonnie, Spring Bonnie, Withered Foxy Pixel)
-            if (s.hiding && bot.hidingStops) {
+            // Hiding stops this animatronic — UNLESS you just gasped loudly at 0% breath!
+            if (s.hiding && bot.hidingStops && !breathGaspedThisFrame) {
               return {
                 ...bot,
                 passingBy: true,
@@ -1392,16 +1580,17 @@ export default function App() {
             }
 
             // Vulnerable in office -> countdown to jumpscare!
-            attackTimer += dt;
+            attackTimer += dt * aiRateMult + (breathGaspedThisFrame ? 2.8 : 0);
             const limit = bot.flashOnly ? 6.5 : Math.max(4.5, 9.2 - s.night * 0.65);
             if (attackTimer >= limit) lethalAttacker = bot.id;
             return { ...bot, stunTimer, flashAnimTimer, attackTimer, maskLeaveTimer: 0 };
           }
 
           // Not yet at office -> advance along door or vent path
-          moveCooldown -= dt;
+          const foxyBoost = bot.id === 'foxy' && s.modifiers.aggressiveFoxy ? 1.45 : 1.0;
+          moveCooldown -= dt * aiRateMult * foxyBoost + (breathGaspedThisFrame ? 3.5 : 0);
           if (moveCooldown <= 0) {
-            const moveChance = Math.min(0.88, 0.32 + bot.aiLevel * 0.032);
+            const moveChance = Math.min(0.92, 0.32 + bot.aiLevel * 0.032 + (s.modifiers.aggressiveFoxy && bot.id === 'foxy' ? 0.2 : 0));
             if (Math.random() < moveChance && pathIndex < bot.path.length - 1) {
               const nextLoc = bot.path[pathIndex + 1];
 
@@ -1435,10 +1624,20 @@ export default function App() {
               location = nextLoc;
               if (location === 'OFFICE_FRONT' || location === 'OFFICE_RIGHT') {
                 audioEngine.playFootstep();
+                if (bot.id === 'foxy' && s.hiding) startFoxyGrate = true;
+              } else if (
+                location === 'CAM_2A' ||
+                location === 'CAM_2B' ||
+                location === 'VENT_WEST' ||
+                location === 'VENT_EAST'
+              ) {
+                setOfficeMotionAlert(`CAM MOTION: ${bot.name} entered ${location.replace('_', ' ')}`);
+                officeMotionTimerRef.current = 3.5;
+                audioEngine.playCameraMotionBeep();
               }
             }
             moveCooldown =
-              Math.max(5.2, 13 - bot.aiLevel * 0.28) + Math.random() * 4;
+              Math.max(4.5, 13 - bot.aiLevel * 0.28) + Math.random() * 4;
           }
 
           return {
@@ -1489,7 +1688,7 @@ export default function App() {
         setOwnerOpen(false);
         markPlayerAction();
       }}
-      unlocked={ownerUnlocked}
+      unlocked={ownerUnlocked && isOwnerAccount(user)}
       onUnlock={handleUnlockOwner}
       modifiers={modifiers}
       onChangeModifiers={(next) => {
@@ -1555,6 +1754,9 @@ export default function App() {
         onOpenExtras={() => {
           setOverlayModal('extras');
         }}
+        onOpenCodes={() => {
+          setOwnerOpen(true);
+        }}
         onMainMenu={() => {
           audioEngine.stopAmbience();
           audioEngine.stopWindUpLoop();
@@ -1571,7 +1773,7 @@ export default function App() {
         progress={progress}
         options={options}
         modifiers={modifiers}
-        onUpdateOptions={setOptions}
+        onUpdateOptions={handleUpdateOptions}
         onChangeModifiers={(next) => {
           setModifiers(next);
           if (next.infinitePower) {
@@ -1611,14 +1813,8 @@ export default function App() {
   }, [requestLandscapeLock]);
 
   const enterOnlineBrowser = useCallback(() => {
-    if (!options.avatarSkin) {
-      pendingAfterSkinRef.current = 'online';
-      setAvatarPickerRequired(true);
-      setAvatarPickerOpen(true);
-      return;
-    }
     enterOnlineBrowserNow();
-  }, [enterOnlineBrowserNow, options.avatarSkin]);
+  }, [enterOnlineBrowserNow]);
 
   const renderAvatarSkinModal = () => (
     <AvatarSkinModal
@@ -1677,7 +1873,7 @@ export default function App() {
           options={options}
           modifiers={modifiers}
           onChangeModifiers={setModifiers}
-          onUpdateOptions={setOptions}
+          onUpdateOptions={handleUpdateOptions}
           onNewGame={() => {
             setStartedFromFreedom(false);
             startNight(1);
@@ -1735,8 +1931,8 @@ export default function App() {
           avatarSkin={options.avatarSkin || DEFAULT_AVATAR_SKIN_ID}
           onLockUsername={(nextName) => {
             const clean = nextName.trim().slice(0, 20);
-            if (clean.length < 2) return;
-            setOptions((prev) => (prev.lockedUsername ? prev : { ...prev, lockedUsername: clean }));
+            if (clean.length < 2 || options.lockedUsername) return;
+            handleUpdateOptions({ ...options, lockedUsername: clean });
           }}
           onOpenSkinPicker={() => {
             pendingAfterSkinRef.current = null;
@@ -1806,8 +2002,35 @@ export default function App() {
       <>
         <LandscapeGuard />
         <LoadingScreen
+          mode="work"
           scanlines={options.scanlines}
-          onComplete={startFreeRoam}
+          onComplete={enterFreeRoamNow}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'LOADING_FREEROAM') {
+    return (
+      <>
+        <LandscapeGuard />
+        <LoadingScreen
+          mode="freeroam"
+          scanlines={options.scanlines}
+          onComplete={enterFreeRoamNow}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'LOADING_FREEDOM') {
+    return (
+      <>
+        <LandscapeGuard />
+        <LoadingScreen
+          mode="freedom"
+          scanlines={options.scanlines}
+          onComplete={enterFreedomNow}
         />
       </>
     );
@@ -1855,6 +2078,9 @@ export default function App() {
           night={isCustomNight ? 6 : night}
           fasterNights={modifiers.fasterNights}
           infinitePower={modifiers.infinitePower}
+          aggressiveFoxy={Boolean(modifiers.aggressiveFoxy)}
+          blackoutShift={Boolean(modifiers.blackoutShift)}
+          overclockedAi={Boolean(modifiers.overclockedAi)}
           scanlines={options.scanlines}
           freezeAi={freezeAi}
           shopGear={shopGear}
@@ -2049,16 +2275,40 @@ export default function App() {
           alt={view === 'FRONT' ? 'Security office front view' : 'Security office rear doorway'}
           referrerPolicy="no-referrer"
           className={`h-full w-full object-cover object-center transition-all duration-150 ${
-            flashlightOn ? 'brightness-145 contrast-110' : 'brightness-80'
+            flashlightOn
+              ? 'brightness-145 contrast-110'
+              : !modifiers.infinitePower && battery <= 20
+              ? 'brightness-65 contrast-115'
+              : 'brightness-80'
           }`}
         />
 
         {flashlightOn && !hiding && !maskOn && (
+          <>
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: millenniumSt.equippedLensColor
+                  ? `radial-gradient(ellipse 36% 48% at 50% 42%, ${millenniumSt.equippedLensColor}55 0%, ${millenniumSt.equippedLensColor}1f 46%, rgba(0, 0, 0, 0.7) 86%)`
+                  : 'radial-gradient(ellipse 36% 48% at 50% 42%, rgba(255, 248, 210, 0.44) 0%, rgba(245, 232, 180, 0.15) 46%, rgba(0, 0, 0, 0.68) 86%)',
+              }}
+            />
+            <div
+              className="pointer-events-none absolute inset-0 mix-blend-screen"
+              style={{
+                background:
+                  'conic-gradient(from 165deg at 50% 108%, transparent 0deg, rgba(255, 250, 220, 0.14) 15deg, rgba(255, 250, 220, 0.05) 30deg, transparent 42deg)',
+              }}
+            />
+          </>
+        )}
+
+        {!modifiers.infinitePower && battery <= 20 && !hiding && (
           <div
-            className="pointer-events-none absolute inset-0"
+            className="emergency-vignette-pulse pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse 36% 48% at 50% 42%, rgba(255, 248, 210, 0.42) 0%, rgba(245, 232, 180, 0.14) 48%, rgba(0, 0, 0, 0.65) 85%)',
+                'radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(185, 28, 28, 0.28) 88%, rgba(127, 29, 29, 0.45) 100%)',
             }}
           />
         )}
@@ -2108,7 +2358,7 @@ export default function App() {
                 src={getSpriteFrame('n_bonnie', flashlightOn ? 'flash' : 'walk', spriteTick + idx)}
                 alt="Tiny Nightmare Bonnie"
                 referrerPolicy="no-referrer"
-                className="sprite-blend h-20 w-auto animate-pulse object-contain sm:h-24"
+                className="sprite-blend animate-breath h-20 w-auto object-contain sm:h-24"
               />
             ))}
           </div>
@@ -2156,41 +2406,66 @@ export default function App() {
             </div>
           )}
 
-          <img
-            src={ASSETS.hidingGrate}
-            alt="Under-desk metal grate"
-            referrerPolicy="no-referrer"
-            className={`pointer-events-none relative z-20 h-full w-full object-cover opacity-95 ${
-              foxyGrateActive ? 'animate-grate-rattle' : 'animate-breath'
-            }`}
-          />
-
           {foxyGrateActive && (
-            <div className="fixed inset-x-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-3 px-4">
-              <div className="border border-red-500/80 bg-black/90 px-5 py-3 text-center shadow-2xl">
-                <div className="font-display text-3xl font-bold tracking-wider text-red-400 tabular-nums sm:text-4xl">
-                  {Math.max(0, foxyGrateTimer).toFixed(1)}s
+            <>
+              <img
+                src={ASSETS.hidingGrate}
+                alt="Under-desk metal grate"
+                referrerPolicy="no-referrer"
+                className="animate-grate-rattle pointer-events-none relative z-20 h-full w-full object-cover opacity-95"
+              />
+              <div className="fixed inset-x-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-3 px-4">
+                <div className="border border-red-500/80 bg-black/90 px-5 py-3 text-center shadow-2xl">
+                  <div className="font-display text-3xl font-bold tracking-wider text-red-400 tabular-nums sm:text-4xl">
+                    {Math.max(0, foxyGrateTimer).toFixed(1)}s
+                  </div>
+                  <div className="mt-0.5 text-xs tracking-wider text-stone-200 uppercase">
+                    Foxy pried the grate · Spam Flash ({foxyFlashHits}/{FOXY_FLASHES_NEEDED})
+                  </div>
+                  <div className="mt-2 h-2 w-56 overflow-hidden bg-stone-800">
+                    <div
+                      className="h-full bg-amber-400 transition-all duration-75"
+                      style={{ width: `${(foxyFlashHits / FOXY_FLASHES_NEEDED) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs tracking-wider text-stone-200 uppercase">
-                  Foxy pried the grate · Spam Flash ({foxyFlashHits}/{FOXY_FLASHES_NEEDED})
-                </div>
-                <div className="mt-2 h-2 w-56 overflow-hidden bg-stone-800">
-                  <div
-                    className="h-full bg-amber-400 transition-all duration-75"
-                    style={{ width: `${(foxyFlashHits / FOXY_FLASHES_NEEDED) * 100}%` }}
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={pulseFlashlight}
+                  className="min-h-[58px] min-w-[210px] cursor-pointer border-2 border-amber-300 bg-amber-500/30 px-8 font-display text-2xl font-bold tracking-wider text-amber-100 uppercase shadow-[0_0_30px_rgba(245,158,11,0.45)] active:scale-95"
+                >
+                  Flash Foxy!
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={pulseFlashlight}
-                className="min-h-[58px] min-w-[210px] cursor-pointer border-2 border-amber-300 bg-amber-500/30 px-8 font-display text-2xl font-bold tracking-wider text-amber-100 uppercase shadow-[0_0_30px_rgba(245,158,11,0.45)] active:scale-95"
-              >
-                Flash Foxy!
-              </button>
-            </div>
+            </>
           )}
         </div>
+      )}
+
+      {/* Office Stealth Grate Slats + Breath Gauge + Motion/Saw-Hide/Low-Power Alerts */}
+      {!foxyGrateActive && (
+        <LockerStealthHud
+          isHiding={hiding}
+          lockerLabel="Security Desk Grate"
+          holdingBreath={officeHoldBreath}
+          breathLevel={officeBreathLevel}
+          rehideCooldown={officeRehideCooldown}
+          spottedAlert={officeSawHideMsg}
+          bangingAlert={null}
+          motionAlert={officeMotionAlert}
+          blackoutActive={!modifiers.infinitePower && battery <= 1}
+          onHoldBreathStart={() => {
+            if (officeBreathRef.current > 2) {
+              officeHoldRef.current = true;
+              setOfficeHoldBreath(true);
+            }
+          }}
+          onHoldBreathEnd={() => {
+            officeHoldRef.current = false;
+            setOfficeHoldBreath(false);
+          }}
+          compactOfficeMode
+        />
       )}
 
       {/* FREDDY MASK (with optional AR Mask visor) */}
@@ -2277,6 +2552,7 @@ export default function App() {
           </div>
           <div className="text-[10px] text-stone-400 sm:text-[11px]">
             {isCustomNight ? 'Custom Night' : `Night ${night}`} · {formatNightTime(elapsedSeconds)} · {view === 'FRONT' ? 'Front Hall' : 'Rear Door'}
+            {millenniumSt.equippedTitle ? ` · ${millenniumSt.equippedTitle}` : ''}
           </div>
         </div>
 

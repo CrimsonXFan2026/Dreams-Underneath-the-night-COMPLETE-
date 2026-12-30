@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { SEGA_GAMES } from './codes';
 import { WallBox, resolveCircleCollisions as baseResolveCircleCollisions } from './freeRoam3D';
+import { makeBuildingFacadeTexture, makeGrassTerrainPbr } from './realismEngine3D';
 
 export type { WallBox };
 
@@ -18,7 +20,7 @@ export interface FreedomWorld {
   materialsToDispose: THREE.Material[];
 }
 
-export const FREEDOM_BOUNDS = { minX: -290, maxX: 290, minZ: -290, maxZ: 290 };
+export const FREEDOM_BOUNDS = { minX: -560, maxX: 560, minZ: -560, maxZ: 560 };
 
 export function resolveCircleCollisions(
   nx: number,
@@ -40,9 +42,13 @@ export const SLEEP_SPOT = { x: 56, z: 72.5, label: 'Sleep in Bed · Guard Apartm
 export const SHOP_SPOT = { x: 162, z: -67.5, label: 'Nightshift Gear Shop (Inside Faz-Gear Supply)' };
 export const MART_SPOT = { x: -58, z: 68.5, label: 'Buy Food & Snacks · Midnight Mart' };
 export const HOUSE_SPOT = { x: -162, z: 65.5, label: 'Dream House Estate · Buy / Rest' };
-export const HOTEL_SPOT = { x: 162, z: 66.5, label: 'Fazbear Grand Hotel · Room / Buy Hotel' };
+export const HOTEL_SPOT = { x: 153.5, z: 61.5, label: 'Fazbear Grand Hotel · Room / Buy Hotel' };
+export const HOTEL_ELEVATOR_SPOT = { x: 162.0, z: 74.4, label: 'Hotel Elevator (Floors 1–33)' };
+export const HOTEL_CTRL_SPOT = { x: 173.4, z: 56.5, label: 'Mechanic Control Room · Elevator' };
 export const TRUCK_FOOD_SPOT = { x: -175, z: -66.5, label: 'Route 87 Cafe · Food & Coffee' };
 export const CABIN_SLEEP_SPOT = { x: -162, z: 146.5, label: 'Whispering Lake Cabin · Rest' };
+export const ARCADE_DINER_SPOT = { x: 66.8, z: -72.0, label: "Play Pizza Rush Arcade · Joe's Diner" };
+export const ARCADE_SHOP_SPOT = { x: 171.2, z: -67.0, label: 'Play Pizza Rush Arcade · Faz-Gear Shop' };
 
 export interface MapMarker {
   id: string;
@@ -56,6 +62,7 @@ export interface MapMarker {
 export const WORLD_MAP_MARKERS: MapMarker[] = [
   { id: 'work', label: "Freddy's Pizzeria (Work)", shortLabel: 'WORK', x: -56, z: -64, color: '#f59e0b' },
   { id: 'eat', label: "Joe's 24/7 Diner (Food)", shortLabel: 'DINER', x: 58, z: -62, color: '#38bdf8' },
+  { id: 'sega', label: 'SEGA Arcades (Sonic)', shortLabel: 'SEGA', x: 27, z: -57, color: '#2563eb' },
   { id: 'sleep', label: 'Guard Apt (Sleep)', shortLabel: 'APT', x: 56, z: 64, color: '#34d399' },
   { id: 'mart', label: 'Midnight Mart (Food)', shortLabel: 'MART', x: -58, z: 64, color: '#c084fc' },
   { id: 'park', label: 'Central Plaza', shortLabel: 'PLAZA', x: 0, z: 0, color: '#cbd5e1' },
@@ -64,20 +71,24 @@ export const WORLD_MAP_MARKERS: MapMarker[] = [
   { id: 'house', label: 'Dream House Estate', shortLabel: 'HOUSE', x: -162, z: 58, color: '#a78bfa' },
   { id: 'truckstop', label: 'Route 87 Stop (Food)', shortLabel: 'TRUCK', x: -175, z: -62, color: '#fb7185' },
   { id: 'lake', label: 'Whispering Lake & Cabin', shortLabel: 'CABIN', x: -162, z: 144, color: '#60a5fa' },
+  { id: 'boats', label: 'Lake Jet Boat & Treasure', shortLabel: 'BOAT', x: -174, z: 158, color: '#06b6d4' },
+  { id: 'coaster', label: '3D Roller Coaster Pier', shortLabel: 'COAST', x: 116, z: 126, color: '#f43f5e' },
+  { id: 'bank', label: 'Faz-National Bank Heist', shortLabel: 'BANK', x: 24, z: 64, color: '#22c55e' },
+  { id: 'zipline', label: 'Plaza Zipline Tower', shortLabel: 'ZIP', x: -24, z: -28, color: '#38bdf8' },
   { id: 'tower', label: 'East Radio Overlook', shortLabel: 'TOWER', x: 175, z: 170, color: '#f87171' },
 ];
 
 export const WORLD_ROAD_SEGMENTS: { x: number; z: number; w: number; h: number }[] = [
-  { x: -290, z: -7, w: 580, h: 14 }, // Main E-W Blvd extending to map edge
-  { x: -7, z: -290, w: 14, h: 580 }, // Main N-S Ave extending to map edge
-  { x: -290, z: -102, w: 580, h: 11 }, // North Loop Highway
-  { x: -290, z: 91, w: 580, h: 11 },   // South Loop Highway
-  { x: -102, z: -290, w: 11, h: 580 }, // West Loop Highway
-  { x: 91, z: -290, w: 11, h: 580 },   // East Loop Highway
-  { x: -290, z: -200, w: 580, h: 11 }, // Outer North Frontier Ring
-  { x: -290, z: 190, w: 580, h: 11 },  // Outer South Frontier Ring
-  { x: -200, z: -290, w: 11, h: 580 }, // Outer West Frontier Ring
-  { x: 190, z: -290, w: 11, h: 580 },  // Outer East Frontier Ring
+  { x: -560, z: -7, w: 1120, h: 14 }, // Main E-W Blvd extending to map edge
+  { x: -7, z: -560, w: 14, h: 1120 }, // Main N-S Ave extending to map edge
+  { x: -560, z: -102, w: 1120, h: 11 }, // North Loop Highway
+  { x: -560, z: 98, w: 1120, h: 9 },    // South Loop Highway (clears Hotel South Wing at z=95.9)
+  { x: -102, z: -560, w: 11, h: 1120 }, // West Loop Highway
+  { x: 91, z: -560, w: 11, h: 1120 },   // East Loop Highway
+  { x: -560, z: -241, w: 1120, h: 11 }, // Outer North Frontier Ring
+  { x: -560, z: 230, w: 1120, h: 11 },  // Outer South Frontier Ring
+  { x: -241, z: -560, w: 11, h: 1120 }, // Outer West Frontier Ring
+  { x: 230, z: -560, w: 11, h: 1120 },  // Outer East Frontier Ring
 ];
 
 function seededRand(seed: number) {
@@ -270,6 +281,24 @@ function makeWoodFloorTex(maxAniso: number) {
   return tex;
 }
 
+let _sharedCarShadowTex: THREE.CanvasTexture | null = null;
+function getSharedCarShadowTex(): THREE.CanvasTexture {
+  if (_sharedCarShadowTex) return _sharedCarShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(0,0,0,0.68)');
+  grad.addColorStop(0.65, 'rgba(0,0,0,0.34)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  _sharedCarShadowTex = new THREE.CanvasTexture(c);
+  _sharedCarShadowTex.colorSpace = THREE.SRGBColorSpace;
+  return _sharedCarShadowTex;
+}
+
 export function buildCarMesh(
   paintHex: number,
   isSoftwareGl: boolean,
@@ -399,7 +428,68 @@ export function buildCarMesh(
     carGroup.add(headlightTargetR);
     headlightRight.target = headlightTargetR;
     carGroup.add(headlightRight);
+
+    // Subtle volumetric headlight beam cones for night driving realism
+    const coneMat = m(
+      new THREE.MeshBasicMaterial({
+        color: 0xfef9c3,
+        transparent: true,
+        opacity: 0.055,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    const coneGeo = g(new THREE.ConeGeometry(2.1, 13.5, 14, 1, true));
+    for (const hx of [-0.7, 0.7]) {
+      const cone = new THREE.Mesh(coneGeo, coneMat);
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(hx, 0.62, -9.1);
+      carGroup.add(cone);
+    }
   }
+
+  // Side mirrors, rear spoiler lip, hood intake, twin chrome exhaust tips, fog lamps & grounded contact shadow
+  const mirrorGeo = g(new THREE.BoxGeometry(0.24, 0.14, 0.18));
+  const mL = new THREE.Mesh(mirrorGeo, trimMat);
+  mL.position.set(-1.12, 1.08, -0.72);
+  const mR = new THREE.Mesh(mirrorGeo, trimMat);
+  mR.position.set(1.12, 1.08, -0.72);
+  const spoiler = new THREE.Mesh(g(new THREE.BoxGeometry(1.96, 0.1, 0.28)), trimMat);
+  spoiler.position.set(0, 1.06, 2.08);
+  const hoodScoop = new THREE.Mesh(g(new THREE.BoxGeometry(0.76, 0.11, 0.92)), trimMat);
+  hoodScoop.position.set(0, 1.03, -1.26);
+  const grille = new THREE.Mesh(g(new THREE.BoxGeometry(1.06, 0.24, 0.06)), trimMat);
+  grille.position.set(0, 0.56, -2.26);
+  const fogGeo = g(new THREE.BoxGeometry(0.26, 0.1, 0.07));
+  const fogL = new THREE.Mesh(fogGeo, headLensMat);
+  fogL.position.set(-0.74, 0.42, -2.27);
+  const fogR = new THREE.Mesh(fogGeo, headLensMat);
+  fogR.position.set(0.74, 0.42, -2.27);
+  const exhaustGeo = g(new THREE.CylinderGeometry(0.065, 0.07, 0.22, 10));
+  const exL = new THREE.Mesh(exhaustGeo, rimMat);
+  exL.rotation.x = Math.PI / 2;
+  exL.position.set(-0.56, 0.28, 2.3);
+  const exR = new THREE.Mesh(exhaustGeo, rimMat);
+  exR.rotation.x = Math.PI / 2;
+  exR.position.set(0.56, 0.28, 2.3);
+  carGroup.add(mL, mR, spoiler, hoodScoop, grille, fogL, fogR, exL, exR);
+
+  // Soft radial contact shadow decal beneath car (shared cached texture) so it never floats or leaks
+  const shadowMat = m(
+    new THREE.MeshBasicMaterial({
+      map: getSharedCarShadowTex(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const contactShadow = new THREE.Mesh(g(new THREE.PlaneGeometry(3.15, 5.7)), shadowMat);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.set(0, 0.032, 0);
+  carGroup.add(contactShadow);
 
   return {
     group: carGroup,
@@ -457,19 +547,19 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
     trackGeo(new THREE.SphereGeometry(7.2, 22, 22)),
     trackMat(new THREE.MeshBasicMaterial({ color: 0xe0e7ff, fog: false }))
   );
-  moonMesh.position.set(110, 115, -210);
+  moonMesh.position.set(220, 230, -440);
   group.add(moonMesh);
 
-  // Subtle star dome points
+  // Subtle star dome points (wide enough for extended 1120x1120 frontier & helicopter flight)
   const starPositions: number[] = [];
   const starRand = seededRand(1987);
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 640; i++) {
     const theta = starRand() * Math.PI * 2;
     const phi = starRand() * Math.PI * 0.42;
-    const rad = 340;
+    const rad = 680;
     starPositions.push(
       Math.cos(theta) * Math.cos(phi) * rad,
-      Math.sin(phi) * rad + 26,
+      Math.sin(phi) * rad + 40,
       Math.sin(theta) * Math.cos(phi) * rad
     );
   }
@@ -477,15 +567,24 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
   const stars = new THREE.Points(
     starGeo,
-    trackMat(new THREE.PointsMaterial({ color: 0xcbd5e1, size: 1.15, fog: false }))
+    trackMat(new THREE.PointsMaterial({ color: 0xcbd5e1, size: 1.5, fog: false }))
   );
   group.add(stars);
 
-  // Ground Grass Terrain (Expansive 580m x 580m Frontier beyond town)
+  // Ground Grass & Soil PBR Terrain (Expansive 1120m x 1120m Frontier beyond town)
+  const grassPbr = makeGrassTerrainPbr(maxAniso);
+  trackTex(grassPbr.map);
+  trackTex(grassPbr.bumpMap);
   const groundMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x0d1710, roughness: 0.96, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      map: grassPbr.map,
+      bumpMap: grassPbr.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
   );
-  const ground = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(580, 580)), groundMat);
+  const ground = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1140, 1140)), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
@@ -514,16 +613,16 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
     m.receiveShadow = true;
     group.add(m);
   };
-  addRoad(0, 0, 580, 14, 0.02);      // Main E-W Blvd extending to map edge
-  addRoad(0, 0, 14, 580, 0.022);     // Main N-S Ave extending to map edge
-  addRoad(0, -96.5, 580, 11, 0.021); // North Inner Highway
-  addRoad(0, 96.5, 580, 11, 0.021);  // South Inner Highway
-  addRoad(-96.5, 0, 11, 580, 0.023); // West Inner Highway
-  addRoad(96.5, 0, 11, 580, 0.023);  // East Inner Highway
-  addRoad(0, -195.5, 580, 11, 0.021); // Outer Frontier North Ring
-  addRoad(0, 195.5, 580, 11, 0.021);  // Outer Frontier South Ring
-  addRoad(-195.5, 0, 11, 580, 0.023); // Outer Frontier West Ring
-  addRoad(195.5, 0, 11, 580, 0.023);  // Outer Frontier East Ring
+  addRoad(0, 0, 1120, 14, 0.02);       // Main E-W Blvd extending to map edge
+  addRoad(0, 0, 14, 1120, 0.022);      // Main N-S Ave extending to map edge
+  addRoad(0, -96.5, 1120, 11, 0.021);  // North Inner Highway
+  addRoad(0, 102.5, 1120, 9, 0.021);   // South Inner Highway (clears Hotel South Wing)
+  addRoad(-96.5, 0, 11, 1120, 0.023);  // West Inner Highway
+  addRoad(96.5, 0, 11, 1120, 0.023);   // East Inner Highway
+  addRoad(0, -235.5, 1120, 11, 0.021); // Outer Frontier North Ring
+  addRoad(0, 235.5, 1120, 11, 0.021);  // Outer Frontier South Ring
+  addRoad(-235.5, 0, 11, 1120, 0.023); // Outer Frontier West Ring
+  addRoad(235.5, 0, 11, 1120, 0.023);  // Outer Frontier East Ring
 
   // Road Lines (Yellow centerlines + crosswalks)
   const yellowStripeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
@@ -531,11 +630,13 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   const dashEW = trackGeo(new THREE.BoxGeometry(3.0, 0.02, 0.24));
   const dashNS = trackGeo(new THREE.BoxGeometry(0.24, 0.02, 3.0));
 
-  for (let d = -278; d <= 278; d += 9) {
+  for (let d = -544; d <= 544; d += 12) {
     if (
       Math.abs(d) > 8 &&
+      Math.abs(d + 96.5) > 7 &&
+      Math.abs(d - 102.5) > 6 &&
       Math.abs(Math.abs(d) - 96.5) > 7 &&
-      Math.abs(Math.abs(d) - 195.5) > 7
+      Math.abs(Math.abs(d) - 235.5) > 7
     ) {
       const m1 = new THREE.Mesh(dashEW, yellowStripeMat);
       m1.position.set(d, 0.048, 0);
@@ -549,7 +650,7 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
       outerN.position.set(d, 0.048, -96.5);
       group.add(outerN);
       const outerS = new THREE.Mesh(dashEW, yellowStripeMat);
-      outerS.position.set(d, 0.048, 96.5);
+      outerS.position.set(d, 0.048, 102.5);
       group.add(outerS);
       const outerW = new THREE.Mesh(dashNS, yellowStripeMat);
       outerW.position.set(-96.5, 0.048, d);
@@ -559,16 +660,16 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
       group.add(outerE);
 
       const farN = new THREE.Mesh(dashEW, yellowStripeMat);
-      farN.position.set(d, 0.048, -195.5);
+      farN.position.set(d, 0.048, -235.5);
       group.add(farN);
       const farS = new THREE.Mesh(dashEW, yellowStripeMat);
-      farS.position.set(d, 0.048, 195.5);
+      farS.position.set(d, 0.048, 235.5);
       group.add(farS);
       const farW = new THREE.Mesh(dashNS, yellowStripeMat);
-      farW.position.set(-195.5, 0.048, d);
+      farW.position.set(-235.5, 0.048, d);
       group.add(farW);
       const farE = new THREE.Mesh(dashNS, yellowStripeMat);
-      farE.position.set(195.5, 0.048, d);
+      farE.position.set(235.5, 0.048, d);
       group.add(farE);
     }
   }
@@ -584,10 +685,23 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
     group.add(c2);
   }
 
-  // Concrete Parking Pads & Sidewalks
+  // Concrete Parking Pads & Curbed Sidewalk Boulevards
   const concreteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.88, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ color: 0x2e343d, roughness: 0.86, metalness: 0.06 })
   );
+  const curbGeoEW = trackGeo(new THREE.BoxGeometry(176, 0.08, 2.2));
+  const curbGeoNS = trackGeo(new THREE.BoxGeometry(2.2, 0.08, 176));
+  [
+    [0, -8.1, curbGeoEW],
+    [0, 8.1, curbGeoEW],
+    [-8.1, 0, curbGeoNS],
+    [8.1, 0, curbGeoNS],
+  ].forEach(([cx, cz, cGeo]) => {
+    const sidewalk = new THREE.Mesh(cGeo as THREE.BufferGeometry, concreteMat);
+    sidewalk.position.set(cx as number, 0.035, cz as number);
+    sidewalk.receiveShadow = true;
+    group.add(sidewalk);
+  });
   const addPad = (cx: number, cz: number, sx: number, sz: number, mat: THREE.Material) => {
     const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(sx, 0.05, sz)), mat);
     mesh.position.set(cx, 0.02, cz);
@@ -633,7 +747,7 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
     return mesh;
   };
 
-  // Perimeter Frontier Guardrails at the outer edge of the 580m x 580m map (-290..290)
+  // Perimeter Frontier Guardrails at the outer edge of the 1120m x 1120m map (-560..560)
   const guardRailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3f434a, roughness: 0.5, metalness: 0.65 }));
   const mapSpan = FREEDOM_BOUNDS.maxX - FREEDOM_BOUNDS.minX + 4;
   addWallBox(0, FREEDOM_BOUNDS.minZ - 1, mapSpan, 1.5, 2, guardRailMat);
@@ -709,26 +823,99 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   stageDeck.position.set(-64, 0.28, -74.8);
   group.add(stageDeck);
 
-  // Security Clock-In Desk INSIDE Pizzeria (at x: -56, z: -76.2)
-  const deskMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.45, metalness: 0.5 }));
-  addWallBox(-56, -76.3, 4.6, 1.05, 1.4, deskMat);
-  const clockInScreen = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.7, 0.9)),
+  // FULL ENCLOSED SECURITY OFFICE ROOM around WORK_SPOT (x -60..-52, z -78.6..-69.6)
+  // Wide open walk-in front doorway at x -57.9..-54.1, z = -69.6!
+  const officeWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x262934, roughness: 0.78, metalness: 0.12 }));
+  const officeTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2c1a, roughness: 0.65, metalness: 0.2 }));
+  const officeGlassMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.18, metalness: 0.5, transparent: true, opacity: 0.32 }));
+  const officeFloor = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(8.0, 9.0)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.55, metalness: 0.15 }))
+  );
+  officeFloor.rotation.x = -Math.PI / 2;
+  officeFloor.position.set(-56, 0.05, -74.1);
+  group.add(officeFloor);
+
+  // Side partition walls with observation windows (low counter + top lintel + tinted glass)
+  addWallBox(-60.0, -74.1, 0.35, 1.15, 9.0, officeWallMat); // West low wall
+  addWallBox(-60.0, -74.1, 0.35, 1.25, 9.0, officeWallMat, 3.35); // West header
+  const westGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 2.15, 8.6)), officeGlassMat);
+  westGlass.position.set(-60.0, 2.25, -74.1);
+  group.add(westGlass);
+
+  addWallBox(-52.0, -74.1, 0.35, 1.15, 9.0, officeWallMat); // East low wall
+  addWallBox(-52.0, -74.1, 0.35, 1.25, 9.0, officeWallMat, 3.35); // East header
+  const eastGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 2.15, 8.6)), officeGlassMat);
+  eastGlass.position.set(-52.0, 2.25, -74.1);
+  group.add(eastGlass);
+
+  // Front office doorway wall with wide 3.8m walk-in entrance at x = -56, z = -69.6
+  addWallBox(-59.0, -69.6, 2.2, 4.6, 0.35, officeWallMat); // Front Left jamb
+  addWallBox(-53.0, -69.6, 2.2, 4.6, 0.35, officeWallMat); // Front Right jamb
+  addWallBox(-56.0, -69.6, 4.0, 1.35, 0.35, officeWallMat, 3.25); // Front doorway lintel
+
+  const officeDoorSign = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(4.4, 1.05)),
     trackMat(
       new THREE.MeshBasicMaterial({
-        map: trackTex(makeSignTexture('NIGHT SHIFT', 'CLOCK IN HERE', '#1d0e04', '#f59e0b', '#fef3c7', '#fbbf24')),
+        map: trackTex(makeSignTexture('SECURITY OFFICE', 'WALK IN · WORK RP CLOCK IN', '#120a04', '#f59e0b', '#fef3c7', '#fbbf24')),
       })
     )
   );
-  clockInScreen.position.set(-56, 1.65, -75.56);
+  officeDoorSign.position.set(-56, 3.92, -69.4);
+  group.add(officeDoorSign);
+
+  // Security Clock-In Desk + 3 Glowing CRT Monitors + Swivel Chair + Desk Lamp
+  const deskMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.45, metalness: 0.5 }));
+  addWallBox(-56, -76.3, 5.2, 1.05, 1.4, deskMat);
+  const monPositions = [-57.45, -56, -54.55];
+  monPositions.forEach((mx, idx) => {
+    const monBox = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.95, 0.72, 0.42)),
+      officeTrimMat
+    );
+    monBox.position.set(mx, 1.42, -76.4);
+    group.add(monBox);
+    const scr = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(0.8, 0.56)),
+      trackMat(
+        new THREE.MeshBasicMaterial({
+          color: idx === 1 ? 0x38bdf8 : idx === 0 ? 0xf59e0b : 0x34d399,
+        })
+      )
+    );
+    scr.position.set(mx, 1.42, -76.18);
+    group.add(scr);
+  });
+  // Swivel chair tucked to the side so player walks straight to WORK_SPOT
+  const chairBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.4, 0.5, 10)), deskMat);
+  chairBase.position.set(-54.0, 0.25, -74.6);
+  group.add(chairBase);
+  const chairSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 0.14, 0.68)), officeTrimMat);
+  chairSeat.position.set(-54.0, 0.56, -74.6);
+  group.add(chairSeat);
+
+  const clockInScreen = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.1, 0.95)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        map: trackTex(makeSignTexture('NIGHT SHIFT OFFICE', 'PRESS E TO CLOCK IN', '#1d0e04', '#f59e0b', '#fef3c7', '#fbbf24')),
+      })
+    )
+  );
+  clockInScreen.position.set(-56, 2.38, -76.15);
   group.add(clockInScreen);
+
+  const officeLight = new THREE.PointLight(0xffd27d, 28, 16, 1.5);
+  officeLight.position.set(-56, 4.1, -74.0);
+  group.add(officeLight);
 
   const workRing = new THREE.Mesh(
     trackGeo(new THREE.RingGeometry(0.95, 1.32, 24)),
     trackMat(new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }))
   );
   workRing.rotation.x = -Math.PI / 2;
-  workRing.position.set(WORK_SPOT.x, 0.06, WORK_SPOT.z);
+  workRing.position.set(WORK_SPOT.x, 0.07, WORK_SPOT.z);
   group.add(workRing);
 
   const pizzExtLight = new THREE.PointLight(0xf59e0b, 38, 34, 1.4);
@@ -828,6 +1015,335 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   const dinerIntLight = new THREE.PointLight(0xe0f2fe, 34, 34, 1.4);
   dinerIntLight.position.set(58, 4.6, -62);
   group.add(dinerIntLight);
+
+  // Retro Arcade Cabinet helper shared by Diner & Faz-Gear Shop
+  const cabBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.62, metalness: 0.25 }));
+  const cabTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.35 }));
+  const cabDeckMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.3 }));
+  const cabKnobRed = trackMat(new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
+  const cabBtnGreen = trackMat(new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 }));
+
+  const marqueeTex = trackTex(
+    makeSignTexture('PIZZA RUSH', 'PLAY FOR CASH', '#1f1204', '#f59e0b', '#fef3c7', '#fbbf24')
+  );
+  const marqueeMat = trackMat(new THREE.MeshBasicMaterial({ map: marqueeTex }));
+
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 256;
+  screenCanvas.height = 192;
+  const sctx = screenCanvas.getContext('2d');
+  if (sctx) {
+    sctx.fillStyle = '#090c12';
+    sctx.fillRect(0, 0, 256, 192);
+    sctx.strokeStyle = 'rgba(245,158,11,0.16)';
+    for (let gx = 32; gx < 256; gx += 32) {
+      sctx.beginPath();
+      sctx.moveTo(gx, 0);
+      sctx.lineTo(gx, 192);
+      sctx.stroke();
+    }
+    for (let gy = 32; gy < 192; gy += 32) {
+      sctx.beginPath();
+      sctx.moveTo(0, gy);
+      sctx.lineTo(256, gy);
+      sctx.stroke();
+    }
+    // Pizza slice preview
+    sctx.fillStyle = '#f59e0b';
+    sctx.beginPath();
+    sctx.moveTo(86, 86);
+    sctx.lineTo(68, 52);
+    sctx.lineTo(104, 52);
+    sctx.closePath();
+    sctx.fill();
+    // Star preview
+    sctx.fillStyle = '#facc15';
+    sctx.beginPath();
+    sctx.arc(178, 62, 12, 0, Math.PI * 2);
+    sctx.fill();
+    // Hazard mask preview
+    sctx.fillStyle = '#dc2626';
+    sctx.fillRect(118, 92, 22, 22);
+    // Tray preview
+    sctx.fillStyle = '#f59e0b';
+    sctx.fillRect(92, 158, 72, 10);
+    sctx.fillStyle = '#fef3c7';
+    sctx.font = 'bold 20px monospace';
+    sctx.textAlign = 'center';
+    sctx.fillText('PRESS E', 128, 30);
+    // CRT scanlines
+    sctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let sy = 0; sy < 192; sy += 4) {
+      sctx.fillRect(0, sy, 256, 1);
+    }
+  }
+  const screenTex = trackTex(new THREE.CanvasTexture(screenCanvas));
+  const screenMat = trackMat(new THREE.MeshBasicMaterial({ map: screenTex }));
+
+  const addArcadeCabinet = (cx: number, cz: number, ringX: number, ringZ: number) => {
+    const cab = new THREE.Group();
+    cab.position.set(cx, 0, cz);
+
+    const base = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.16, 2.15, 0.92)), cabBodyMat);
+    base.position.set(0, 1.075, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    cab.add(base);
+
+    // Side amber trim bars
+    const trimL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 2.16, 0.96)), cabTrimMat);
+    trimL.position.set(-0.59, 1.08, 0.02);
+    cab.add(trimL);
+    const trimR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 2.16, 0.96)), cabTrimMat);
+    trimR.position.set(0.59, 1.08, 0.02);
+    cab.add(trimR);
+
+    // Top marquee box + front glow panel
+    const marqueePanel = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.06, 0.36)), marqueeMat);
+    marqueePanel.position.set(0, 1.94, 0.475);
+    cab.add(marqueePanel);
+
+    // CRT screen slightly tilted
+    const crt = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.96, 0.72)), screenMat);
+    crt.position.set(0, 1.38, 0.475);
+    crt.rotation.x = -0.08;
+    cab.add(crt);
+
+    // Control deck protruding forward
+    const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.14, 0.46)), cabDeckMat);
+    deck.position.set(0, 0.92, 0.62);
+    deck.rotation.x = 0.16;
+    cab.add(deck);
+
+    // Joystick + 2 buttons
+    const stickStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8)), chromeMat);
+    stickStem.position.set(-0.28, 1.06, 0.66);
+    cab.add(stickStem);
+    const stickBall = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 10, 8)), cabKnobRed);
+    stickBall.position.set(-0.28, 1.15, 0.66);
+    cab.add(stickBall);
+    const btn1 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.045, 0.035, 10)), cabTrimMat);
+    btn1.position.set(0.18, 1.0, 0.68);
+    btn1.rotation.x = 0.16;
+    cab.add(btn1);
+    const btn2 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.045, 0.035, 10)), cabBtnGreen);
+    btn2.position.set(0.32, 1.01, 0.64);
+    btn2.rotation.x = 0.16;
+    cab.add(btn2);
+
+    // Coin door slots
+    const coinSlot1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.09, 0.12, 0.03)), cabTrimMat);
+    coinSlot1.position.set(-0.14, 0.56, 0.47);
+    cab.add(coinSlot1);
+    const coinSlot2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.09, 0.12, 0.03)), cabTrimMat);
+    coinSlot2.position.set(0.14, 0.56, 0.47);
+    cab.add(coinSlot2);
+
+    group.add(cab);
+    colliders.push({
+      minX: cx - 0.66,
+      maxX: cx + 0.66,
+      minZ: cz - 0.52,
+      maxZ: cz + 0.88,
+    });
+
+    const ring = new THREE.Mesh(
+      trackGeo(new THREE.RingGeometry(0.85, 1.15, 24)),
+      trackMat(new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }))
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(ringX, 0.065, ringZ);
+    group.add(ring);
+
+    const glow = new THREE.PointLight(0xf59e0b, 14, 9, 1.6);
+    glow.position.set(cx, 1.8, cz + 1.05);
+    group.add(glow);
+  };
+
+  // Place playable Arcade Cabinet inside Joe's 24/7 Diner (right beside the counter)
+  addArcadeCabinet(ARCADE_DINER_SPOT.x, -74.5, ARCADE_DINER_SPOT.x, ARCADE_DINER_SPOT.z);
+
+  // =========================================================================
+  // 2B. ENTERABLE SEGA ARCADES (North-Central x: 17..37, z: -67..-47)
+  //     Open Entrance at x = 27, z = -47.2 -> 4 Sonic Cabinets side-by-side!
+  // =========================================================================
+  addPad(27, -34, 24, 26, roadMat);
+  const segaBrick = makeBrickPbr('#172554', '#0b1124', maxAniso, 4, 2);
+  trackTex(segaBrick.map);
+  trackTex(segaBrick.bumpMap);
+  const segaWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: segaBrick.map,
+      bumpMap: segaBrick.bumpMap,
+      bumpScale: 0.04,
+      roughness: 0.68,
+      metalness: 0.18,
+    })
+  );
+  const segaFloorTex = trackTex(makeCheckTileTex('#09132b', '#60a5fa', maxAniso, 6));
+  const segaFloor = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(19.5, 19.5)),
+    trackMat(new THREE.MeshStandardMaterial({ map: segaFloorTex, roughness: 0.44, metalness: 0.16 }))
+  );
+  segaFloor.rotation.x = -Math.PI / 2;
+  segaFloor.position.set(27, 0.04, -57);
+  segaFloor.receiveShadow = true;
+  group.add(segaFloor);
+
+  const segaRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(21, 0.7, 21)), roofDarkMat);
+  segaRoof.position.set(27, 5.5, -57);
+  group.add(segaRoof);
+
+  addWallBox(27, -66.8, 20, 5.4, 0.8, segaWallMat); // North Back Wall
+  addWallBox(17.2, -57, 0.8, 5.4, 20, segaWallMat); // West Wall
+  addWallBox(36.8, -57, 0.8, 5.4, 20, segaWallMat); // East Wall
+  addWallBox(20.9, -47.2, 7.6, 5.4, 0.8, segaWallMat); // Front Left
+  addWallBox(33.1, -47.2, 7.6, 5.4, 0.8, segaWallMat); // Front Right
+  addWallBox(27, -47.2, 5.0, 1.9, 0.8, segaWallMat, 3.5); // Entrance Lintel
+
+  const segaSign = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(11.6, 3.0)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        map: trackTex(
+          makeSignTexture('SEGA ARCADES', 'SONIC 1 · 2 · 3 · HEROES', '#06122c', '#3b82f6', '#eff6ff', '#93c5fd')
+        ),
+      })
+    )
+  );
+  segaSign.position.set(27, 4.7, -46.68);
+  group.add(segaSign);
+
+  const segaAwning = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(7.2, 0.25, 2.2)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.25 }))
+  );
+  segaAwning.position.set(27, 3.55, -45.9);
+  group.add(segaAwning);
+
+  const segaExtLight = new THREE.PointLight(0x3b82f6, 36, 32, 1.4);
+  segaExtLight.position.set(27, 4.3, -44.2);
+  group.add(segaExtLight);
+  const segaIntLight = new THREE.PointLight(0xbfdbfe, 38, 28, 1.4);
+  segaIntLight.position.set(27, 4.5, -58.5);
+  group.add(segaIntLight);
+
+  // Build 4 distinct side-by-side SEGA cabinets: Sonic 1, Sonic 2, Sonic 3, Classic Heroes
+  SEGA_GAMES.forEach((sg) => {
+    const cx = sg.cabinetX;
+    const cz = sg.cabinetZ;
+    const accentColor = new THREE.Color(sg.accentHex);
+
+    const trimM = trackMat(
+      new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35, metalness: 0.4 })
+    );
+    const mqTex = trackTex(
+      makeSignTexture(sg.shortTitle.toUpperCase(), `CODE ${sg.requiredCode}`, '#060c1a', sg.accentHex, '#ffffff', '#fde68a')
+    );
+    const mqMat = trackMat(new THREE.MeshBasicMaterial({ map: mqTex }));
+
+    const scCanvas = document.createElement('canvas');
+    scCanvas.width = 256;
+    scCanvas.height = 192;
+    const sCtx = scCanvas.getContext('2d');
+    if (sCtx) {
+      const grad = sCtx.createLinearGradient(0, 0, 0, 192);
+      grad.addColorStop(0, '#0f2d7a');
+      grad.addColorStop(0.62, '#1d4ed8');
+      grad.addColorStop(0.63, '#166534');
+      grad.addColorStop(1, '#78350f');
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 256, 192);
+      // Checkered hill strip
+      sCtx.fillStyle = '#92400e';
+      for (let gx = 0; gx < 256; gx += 24) {
+        for (let gy = 122; gy < 192; gy += 24) {
+          if (((gx + gy) / 24) % 2 === 0) sCtx.fillRect(gx, gy, 24, 24);
+        }
+      }
+      // Golden ring emblem
+      sCtx.strokeStyle = '#facc15';
+      sCtx.lineWidth = 10;
+      sCtx.beginPath();
+      sCtx.arc(128, 78, 34, 0, Math.PI * 2);
+      sCtx.stroke();
+      sCtx.fillStyle = '#ffffff';
+      sCtx.font = 'bold 24px monospace';
+      sCtx.textAlign = 'center';
+      sCtx.fillText(sg.shortTitle.toUpperCase(), 128, 156);
+      sCtx.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let sy = 0; sy < 192; sy += 4) {
+        sCtx.fillRect(0, sy, 256, 1);
+      }
+    }
+    const scTex = trackTex(new THREE.CanvasTexture(scCanvas));
+    const scMat = trackMat(new THREE.MeshBasicMaterial({ map: scTex }));
+
+    const cab = new THREE.Group();
+    cab.position.set(cx, 0, cz);
+
+    const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.36, 2.25, 0.96)), cabBodyMat);
+    body.position.set(0, 1.125, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    cab.add(body);
+
+    const tL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 2.26, 1.0)), trimM);
+    tL.position.set(-0.69, 1.13, 0.02);
+    cab.add(tL);
+    const tR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 2.26, 1.0)), trimM);
+    tR.position.set(0.69, 1.13, 0.02);
+    cab.add(tR);
+
+    const mq = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.24, 0.38)), mqMat);
+    mq.position.set(0, 2.02, 0.495);
+    cab.add(mq);
+
+    const crt = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.12, 0.84)), scMat);
+    crt.position.set(0, 1.42, 0.495);
+    crt.rotation.x = -0.06;
+    cab.add(crt);
+
+    const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.38, 0.14, 0.48)), cabDeckMat);
+    deck.position.set(0, 0.92, 0.64);
+    deck.rotation.x = 0.15;
+    cab.add(deck);
+
+    const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8)), chromeMat);
+    stem.position.set(-0.34, 1.06, 0.68);
+    cab.add(stem);
+    const knob = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 10, 8)), trimM);
+    knob.position.set(-0.34, 1.15, 0.68);
+    cab.add(knob);
+    const b1 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.045, 0.035, 10)), cabTrimMat);
+    b1.position.set(0.22, 1.0, 0.7);
+    b1.rotation.x = 0.15;
+    cab.add(b1);
+    const b2 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.045, 0.035, 10)), trimM);
+    b2.position.set(0.38, 1.01, 0.66);
+    b2.rotation.x = 0.15;
+    cab.add(b2);
+
+    group.add(cab);
+    colliders.push({
+      minX: cx - 0.76,
+      maxX: cx + 0.76,
+      minZ: cz - 0.56,
+      maxZ: cz + 0.9,
+    });
+
+    const ring = new THREE.Mesh(
+      trackGeo(new THREE.RingGeometry(0.82, 1.12, 24)),
+      trackMat(new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide }))
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(cx, 0.065, sg.ringZ);
+    group.add(ring);
+
+    const cabGlow = new THREE.PointLight(accentColor, 12, 7.5, 1.6);
+    cabGlow.position.set(cx, 1.85, cz + 1.1);
+    group.add(cabGlow);
+  });
 
   // =========================================================================
   // 3. ENTERABLE GUARD'S HOUSE / APARTMENT (SE District: x 46..66, z 52..76)
@@ -972,17 +1488,29 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   martIntLight.position.set(-58, 4.6, 64);
   group.add(martIntLight);
 
-  // Extra Outer Skyline Buildings along Loop Roads for big-city driving scale
-  const officeBrickMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 }));
+  // Extra Outer Skyline Buildings with Illuminated Architectural Window Grids
+  const facadeTex = makeBuildingFacadeTexture('#17202e', '#fde68a', '#bae6fd', maxAniso);
+  trackTex(facadeTex.map);
+  trackTex(facadeTex.emissiveMap);
+  const officeBrickMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: facadeTex.map,
+      emissiveMap: facadeTex.emissiveMap,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.72,
+      roughness: 0.62,
+      metalness: 0.25,
+    })
+  );
   const cityBlocks: [number, number, number, number, number][] = [
-    [-118, -118, 22, 14, 20],
-    [118, -118, 22, 16, 22],
-    [-118, 118, 20, 12, 20],
-    [118, 118, 24, 18, 20],
-    [0, -118, 26, 11, 18],
-    [-118, 0, 18, 12, 26],
-    [118, 0, 18, 13, 26],
-    [0, 118, 26, 10, 18],
+    [-118, -118, 22, 16, 20],
+    [118, -118, 22, 20, 22],
+    [-118, 118, 20, 14, 20],
+    [118, 118, 24, 22, 20],
+    [0, -118, 26, 13, 18],
+    [-118, 0, 18, 14, 26],
+    [118, 0, 18, 15, 26],
+    [0, 118, 26, 12, 18],
   ];
   cityBlocks.forEach(([bx, bz, sx, sy, sz]) => {
     addWallBox(bx, bz, sx, sy, sz, officeBrickMat);
@@ -993,13 +1521,14 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   const poleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.35 }));
   const bulbGeo = trackGeo(new THREE.SphereGeometry(0.32, 10, 10));
   const bulbMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
-  const haloGeo = trackGeo(new THREE.ConeGeometry(2.6, 5.2, 12, 1, true));
+  const haloGeo = trackGeo(new THREE.ConeGeometry(2.9, 5.9, 14, 1, true));
   const haloMat = trackMat(
     new THREE.MeshBasicMaterial({
-      color: 0xfde68a,
+      color: 0xffd384,
       transparent: true,
-      opacity: 0.04,
+      opacity: 0.075,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     })
   );
@@ -1152,6 +1681,9 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   shopIntLight.position.set(162, 4.7, -56);
   group.add(shopIntLight);
 
+  // Place a second playable Arcade Cabinet inside Faz-Gear Supply Shop
+  addArcadeCabinet(ARCADE_SHOP_SPOT.x, -69.5, ARCADE_SHOP_SPOT.x, ARCADE_SHOP_SPOT.z);
+
   // =========================================================================
   // 6. OUTER WORLD ENTERABLE BUILDINGS:
   //    ROUTE 87 TRUCK STOP CAFE, WHISPERING LAKE CABIN, GRAND HOTEL, DREAM HOUSE
@@ -1231,32 +1763,49 @@ export function buildFreedomWorld(maxAniso: number, isSoftwareGl: boolean): Free
   hotelFloor.rotation.x = -Math.PI / 2;
   hotelFloor.position.set(162, 0.04, 58);
   group.add(hotelFloor);
-  const hotelRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(33, 3.2, 29)), hotelWallMat);
-  hotelRoof.position.set(162, 7.2, 58);
+  const hotelRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(33, 0.8, 29)), hotelWallMat);
+  hotelRoof.position.set(162, 5.8, 58);
   group.add(hotelRoof);
-  addWallBox(162, 71.8, 32, 5.6, 0.8, hotelWallMat); // Back South
+  // Open 5.6m Walk-In Elevator Archway at x = 162, z = 71.8!
+  addWallBox(152.7, 71.8, 13.4, 5.6, 0.8, hotelWallMat); // Back South Left
+  addWallBox(171.3, 71.8, 13.4, 5.6, 0.8, hotelWallMat); // Back South Right
+  addWallBox(162, 71.8, 5.6, 1.8, 0.8, hotelWallMat, 3.8); // Elevator Archway Lintel
   addWallBox(146.2, 58, 0.8, 5.6, 28, hotelWallMat); // West
   addWallBox(177.8, 58, 0.8, 5.6, 28, hotelWallMat); // East
   addWallBox(152.7, 44.2, 13.4, 5.6, 0.8, hotelWallMat); // Front West
   addWallBox(171.3, 44.2, 13.4, 5.6, 0.8, hotelWallMat); // Front East
   addWallBox(162, 44.2, 5.6, 2.0, 0.8, hotelWallMat, 3.6); // Doorway Lintel
-  addWallBox(162, 69.2, 13, 1.15, 1.4, bedFrameMat); // Reception Desk
-  addWallBox(151, 66, 2.6, 0.7, 2.4, bedFrameMat); // Suite Bed Left
-  addWallBox(173, 66, 2.6, 0.7, 2.4, bedFrameMat); // Suite Bed Right
+  addWallBox(153.5, 64.5, 6.2, 1.15, 1.4, bedFrameMat); // West-side Reception Desk (clear path to Elevator!)
+  addWallBox(149.5, 51, 2.4, 0.7, 2.2, bedFrameMat); // Lobby Lounge Sofa
 
   const hotelSign = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(14.5, 3.6)),
     trackMat(
       new THREE.MeshBasicMaterial({
         map: trackTex(
-          makeSignTexture('FAZBEAR GRAND HOTEL', 'BOOK ROOM OR BUY HOTEL', '#1c1204', '#fbbf24', '#fef3c7', '#fcd34d')
+          makeSignTexture('FAZBEAR GRAND HOTEL', '33 STORIES · WALK-IN ELEVATOR', '#1c1204', '#fbbf24', '#fef3c7', '#fcd34d')
         ),
       })
     )
   );
   hotelSign.rotation.y = Math.PI;
-  hotelSign.position.set(162, 5.2, 43.68);
+  hotelSign.position.set(162, 4.9, 43.68);
   group.add(hotelSign);
+
+  const elevLobbySign = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(5.2, 1.15)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        map: trackTex(
+          makeSignTexture('ELEVATOR · 1–33 STORIES', 'WALK IN · 5 ROOMS PER FLOOR', '#1b1204', '#fbbf24', '#fef3c7', '#fcd34d')
+        ),
+        side: THREE.DoubleSide,
+      })
+    )
+  );
+  elevLobbySign.rotation.y = Math.PI;
+  elevLobbySign.position.set(162, 4.35, 71.35);
+  group.add(elevLobbySign);
 
   const hotelRing = new THREE.Mesh(
     trackGeo(new THREE.RingGeometry(1.0, 1.42, 24)),

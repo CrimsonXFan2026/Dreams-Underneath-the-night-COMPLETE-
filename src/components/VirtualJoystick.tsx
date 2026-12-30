@@ -1,4 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
+import { HudWidgetLayout } from '../game/controlsConfig';
 import { toLandscapePoint } from '../game/orientation';
 
 interface VirtualJoystickProps {
@@ -6,6 +7,7 @@ interface VirtualJoystickProps {
   paused?: boolean;
   hidden?: boolean;
   accent?: 'amber' | 'sky';
+  customLayout?: HudWidgetLayout;
   vecRef: MutableRefObject<{ x: number; y: number }>;
 }
 
@@ -14,6 +16,7 @@ export default function VirtualJoystick({
   paused = false,
   hidden = false,
   accent = 'amber',
+  customLayout,
   vecRef,
 }: VirtualJoystickProps) {
   const knobRef = useRef<HTMLDivElement | null>(null);
@@ -127,10 +130,24 @@ export default function VirtualJoystick({
         }}
         onLostPointerCapture={(e) => reset(e.pointerId)}
         className="fixed z-40 flex h-28 w-28 cursor-pointer touch-none select-none items-center justify-center sm:h-32 sm:w-32"
-        style={{
-          bottom: 'max(2.4rem, calc(env(safe-area-inset-bottom) + 1.85rem))',
-          left: 'max(0.65rem, env(safe-area-inset-left))',
-        }}
+        style={
+          customLayout?.customized
+            ? {
+                left: `${customLayout.xPct}%`,
+                top: `${customLayout.yPct}%`,
+                transform: `translate(-50%, -50%) scale(${customLayout.scale})`,
+              }
+            : {
+                bottom: 'max(2.4rem, calc(env(safe-area-inset-bottom) + 1.85rem))',
+                left: 'max(0.65rem, env(safe-area-inset-left))',
+                ...(customLayout && customLayout.scale !== 1
+                  ? {
+                      transform: `scale(${customLayout.scale})`,
+                      transformOrigin: 'bottom left',
+                    }
+                  : {}),
+              }
+        }
       >
         {/* Roblox Dynamic Outer Ring + Crisp Frosted Thumb Pad */}
         <div
@@ -201,10 +218,24 @@ export default function VirtualJoystick({
       }}
       onLostPointerCapture={(e) => reset(e.pointerId)}
       className={`fixed z-40 flex h-20 w-20 cursor-pointer touch-none select-none items-center justify-center rounded-full border-2 bg-black/55 sm:h-24 sm:w-24 lg:h-28 lg:w-28 ${ringBorder}`}
-      style={{
-        bottom: 'max(2.6rem, calc(env(safe-area-inset-bottom) + 2rem))',
-        left: 'max(0.85rem, env(safe-area-inset-left))',
-      }}
+      style={
+        customLayout?.customized
+          ? {
+              left: `${customLayout.xPct}%`,
+              top: `${customLayout.yPct}%`,
+              transform: `translate(-50%, -50%) scale(${customLayout.scale})`,
+            }
+          : {
+              bottom: 'max(2.6rem, calc(env(safe-area-inset-bottom) + 2rem))',
+              left: 'max(0.85rem, env(safe-area-inset-left))',
+              ...(customLayout && customLayout.scale !== 1
+                ? {
+                    transform: `scale(${customLayout.scale})`,
+                    transformOrigin: 'bottom left',
+                  }
+                : {}),
+            }
+      }
     >
       <div className="pointer-events-none absolute inset-2.5 rounded-full border border-stone-400/25 sm:inset-3" />
       <div

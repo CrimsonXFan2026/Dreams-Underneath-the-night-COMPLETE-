@@ -380,6 +380,11 @@ export interface BuiltHumanAvatar {
   group: THREE.Group;
   geos: THREE.BufferGeometry[];
   mats: THREE.Material[];
+  leftLegPivot: THREE.Group;
+  rightLegPivot: THREE.Group;
+  leftArmPivot: THREE.Group;
+  rightArmPivot: THREE.Group;
+  knifeGroup: THREE.Group;
 }
 
 /**
@@ -411,17 +416,23 @@ export function buildHumanAvatarMesh(skinId: string | undefined, isSoftwareGl: b
   const hatMat = makeMat(skin.hatColor, 0.15, 0.55);
   const shoeMat = makeMat(0x111827, 0.1, 0.7);
 
-  // Legs + Shoes
+  // Legs + Shoes (hip-pivoted for crisp walking/running animation)
   const legGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.74, 0.24));
   const shoeGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.14, 0.32));
-  [-0.14, 0.14].forEach((lx) => {
+  const buildLegPivot = (lx: number) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(lx, 0.78, 0);
     const leg = new THREE.Mesh(legGeo, pantsMat);
-    leg.position.set(lx, 0.42, 0);
-    group.add(leg);
+    leg.position.set(0, -0.36, 0);
+    pivot.add(leg);
     const shoe = new THREE.Mesh(shoeGeo, shoeMat);
-    shoe.position.set(lx, 0.07, -0.03);
-    group.add(shoe);
-  });
+    shoe.position.set(0, -0.71, -0.03);
+    pivot.add(shoe);
+    group.add(pivot);
+    return pivot;
+  };
+  const leftLegPivot = buildLegPivot(-0.14);
+  const rightLegPivot = buildLegPivot(0.14);
 
   // Torso + Accent Belt / Stripe
   const torso = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.56, 0.74, 0.32)), shirtMat);
@@ -436,17 +447,40 @@ export function buildHumanAvatarMesh(skinId: string | undefined, isSoftwareGl: b
   badge.position.set(0.14, 1.30, -0.17);
   group.add(badge);
 
-  // Arms
+  // Arms (shoulder-pivoted for walking/running animation + optional held knife)
   const armGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.66, 0.2));
   const handGeo = trackGeo(new THREE.SphereGeometry(0.09, 8, 8));
-  [-0.38, 0.38].forEach((ax) => {
+  const buildArmPivot = (ax: number) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ax, 1.44, 0);
     const arm = new THREE.Mesh(armGeo, shirtMat);
-    arm.position.set(ax, 1.14, 0);
-    group.add(arm);
+    arm.position.set(0, -0.30, 0);
+    pivot.add(arm);
     const hand = new THREE.Mesh(handGeo, skinMat);
-    hand.position.set(ax, 0.77, 0);
-    group.add(hand);
-  });
+    hand.position.set(0, -0.67, 0);
+    pivot.add(hand);
+    group.add(pivot);
+    return pivot;
+  };
+  const leftArmPivot = buildArmPivot(-0.38);
+  const rightArmPivot = buildArmPivot(0.38);
+
+  const knifeGroup = new THREE.Group();
+  knifeGroup.position.set(0, -0.68, -0.12);
+  knifeGroup.rotation.x = -0.35;
+  const handleMat = makeMat(0x27272a, 0.2, 0.65);
+  const bladeMat = makeMat(0xe2e8f0, 0.85, 0.18);
+  const handle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.055, 0.055, 0.18)), handleMat);
+  handle.position.set(0, 0, 0.02);
+  knifeGroup.add(handle);
+  const guard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 0.035, 0.035)), handleMat);
+  guard.position.set(0, 0, -0.07);
+  knifeGroup.add(guard);
+  const blade = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.06, 0.34)), bladeMat);
+  blade.position.set(0, 0.005, -0.25);
+  knifeGroup.add(blade);
+  knifeGroup.visible = false;
+  rightArmPivot.add(knifeGroup);
 
   // Head + Hair + Eyes
   const head = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, 0.46, 0.44)), skinMat);
@@ -540,5 +574,5 @@ export function buildHumanAvatarMesh(skinId: string | undefined, isSoftwareGl: b
     });
   }
 
-  return { group, geos, mats };
+  return { group, geos, mats, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, knifeGroup };
 }

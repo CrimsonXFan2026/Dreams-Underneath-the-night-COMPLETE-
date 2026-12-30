@@ -1,10 +1,11 @@
-import { Home, Play, Settings, Sparkles } from 'lucide-react';
+import { Home, KeyRound, Play, Settings, Sparkles } from 'lucide-react';
 
 interface PauseMenuProps {
   open: boolean;
   onResume: () => void;
   onOpenOptions: () => void;
   onOpenExtras: () => void;
+  onOpenCodes?: () => void;
   onMainMenu: () => void;
 }
 
@@ -13,6 +14,7 @@ export default function PauseMenu({
   onResume,
   onOpenOptions,
   onOpenExtras,
+  onOpenCodes,
   onMainMenu,
 }: PauseMenuProps) {
   if (!open) return null;
@@ -58,6 +60,17 @@ export default function PauseMenu({
             <Sparkles className="h-4 w-4" />
             <span>Extras</span>
           </button>
+
+          {onOpenCodes && (
+            <button
+              type="button"
+              onClick={onOpenCodes}
+              className="flex min-h-[40px] w-full touch-manipulation select-none cursor-pointer items-center justify-center gap-2 border border-amber-400/70 bg-amber-950/35 px-4 font-display text-sm font-bold tracking-wider text-amber-100 uppercase transition-colors hover:bg-amber-900/50 sm:min-h-[42px] sm:px-5 sm:text-base"
+            >
+              <KeyRound className="h-4 w-4" />
+              <span>Codes</span>
+            </button>
+          )}
 
           <button
             type="button"

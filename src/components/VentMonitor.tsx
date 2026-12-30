@@ -184,11 +184,19 @@ export default function VentMonitor({
               <div className="pointer-events-none absolute inset-0 z-20 bg-cyan-200/45" />
             )}
 
-            {/* Crisp light blue VHS noise & scanlines */}
+            {/* Crisp light blue VHS noise, CRT glass highlight & scanlines */}
             <div
               className={`vhs-static pointer-events-none absolute inset-0 z-20 ${
                 switchBlip ? 'bg-sky-300/35 opacity-100' : 'opacity-20'
               }`}
+            />
+            <div className="crt-tracking-bar pointer-events-none absolute inset-x-0 top-0 z-20 h-7 opacity-65" />
+            <div
+              className="pointer-events-none absolute inset-0 z-20"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 48%, rgba(56,189,248,0.03) 48%, rgba(1,8,24,0.46) 100%), linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 28%)',
+              }}
             />
             {scanlines && (
               <div className="crt-scanlines pointer-events-none absolute inset-0 z-20 opacity-30" />
@@ -197,7 +205,7 @@ export default function VentMonitor({
             {/* Ultra-Clear Blue Top Header */}
             <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-[#020a1c]/90 px-2 py-1 text-[10px] font-bold tracking-wider text-sky-200">
               <span>
-                {ventDef.code} · {ventDef.label}
+                REC · {ventDef.code} · {ventDef.label}
               </span>
               <span className="tabular-nums text-cyan-100">
                 N{night} · {timeLabel}

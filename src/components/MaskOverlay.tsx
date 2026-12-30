@@ -74,6 +74,18 @@ export default function MaskOverlay({ active, scanlines, arMask = false }: MaskO
         style={{ opacity: frame >= 2 ? (arMask ? 0.88 : 0.96) : 0.88 }}
       />
 
+      {/* Subtle warm inner breath condensation & eye-slit shadow depth */}
+      {isLocked && (
+        <div
+          className="animate-breath absolute inset-0"
+          style={{
+            background: arMask
+              ? 'radial-gradient(ellipse at 50% 62%, rgba(34,211,238,0.09) 0%, transparent 48%)'
+              : 'radial-gradient(ellipse at 50% 66%, rgba(255,236,210,0.07) 0%, transparent 46%)',
+          }}
+        />
+      )}
+
       {/* Subtle AR visor grid + warning readout when AR Mask is enabled */}
       {arMask && frame >= 2 && (
         <>

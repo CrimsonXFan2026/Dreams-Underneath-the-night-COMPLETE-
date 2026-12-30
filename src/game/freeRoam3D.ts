@@ -868,34 +868,42 @@ export function buildFreeRoamWorld(maxAniso: number, isSoftwareGl: boolean): Fre
   );
 
   const woodMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: woodTex,
-      roughness: 0.62,
-      metalness: 0.05,
-    })
+    isSoftwareGl
+      ? new THREE.MeshStandardMaterial({
+          map: woodTex,
+          roughness: 0.58,
+          metalness: 0.06,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          map: woodTex,
+          roughness: 0.5,
+          metalness: 0.06,
+          clearcoat: 0.28,
+          clearcoatRoughness: 0.45,
+        })
   );
 
   const darkSteelMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x222a33,
-      roughness: 0.34,
-      metalness: 0.82,
+      roughness: 0.28,
+      metalness: 0.88,
     })
   );
 
   const lockerBodyMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x26313c,
-      roughness: 0.42,
-      metalness: 0.78,
+      roughness: 0.36,
+      metalness: 0.84,
     })
   );
 
   const lockerDoorMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: lockerDoorTex,
-      roughness: 0.38,
-      metalness: 0.72,
+      roughness: 0.34,
+      metalness: 0.78,
     })
   );
 
@@ -905,6 +913,38 @@ export function buildFreeRoamWorld(maxAniso: number, isSoftwareGl: boolean): Fre
   floor.position.set(0, 0, 1);
   floor.receiveShadow = true;
   group.add(floor);
+
+  // Subtle ambient floor light pools under stage & hall fixtures for depth anchoring
+  const poolGeo = trackGeo(new THREE.CircleGeometry(3.6, 20));
+  const stagePoolMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffd28a,
+      transparent: true,
+      opacity: 0.06,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const hallPoolMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.04,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  [
+    { x: 0, z: -18.5, mat: stagePoolMat },
+    { x: -12, z: -2, mat: hallPoolMat },
+    { x: 12, z: -2, mat: hallPoolMat },
+    { x: 0, z: 14.5, mat: hallPoolMat },
+  ].forEach((p) => {
+    const disc = new THREE.Mesh(poolGeo, p.mat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(p.x, 0.015, p.z);
+    group.add(disc);
+  });
 
   const ceiling = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(74, 72)), ceilingMat);
   ceiling.rotation.x = Math.PI / 2;

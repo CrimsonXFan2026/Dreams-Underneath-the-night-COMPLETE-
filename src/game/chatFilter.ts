@@ -1,3 +1,11 @@
+import {
+  SLANG_AND_RUDE_TERMS,
+  TOTAL_REPHRASE_COUNT,
+  pickNiceRephrase,
+} from './chatRephrases';
+
+export { TOTAL_REPHRASE_COUNT };
+
 const BLOCKED_TERMS = [
   'fuck',
   'fucking',
@@ -136,10 +144,46 @@ const BLOCKED_PATTERNS = BLOCKED_TERMS.map((term) => {
   return new RegExp(`\\b${escaped}\\b`, 'gi');
 });
 
-export function filterChatText(raw: string): string {
+const ALL_REPHRASE_TERMS = Array.from(
+  new Set([...BLOCKED_TERMS, ...SLANG_AND_RUDE_TERMS])
+).sort((a, b) => b.length - a.length);
+
+const REPHRASE_PATTERNS = ALL_REPHRASE_TERMS.map((term) => {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const needsBoundaryStart = /^[a-z0-9]/i.test(term);
+  const needsBoundaryEnd = /[a-z0-9]$/i.test(term);
+  const prefix = needsBoundaryStart ? '\\b' : '';
+  const suffix = needsBoundaryEnd ? '\\b' : '';
+  return new RegExp(`${prefix}${escaped}${suffix}`, 'gi');
+});
+
+export function filterChatText(raw: string, rephraseEnabled = true): string {
+  if (!raw) return raw;
   let result = raw;
+  if (rephraseEnabled) {
+    let seed = 0;
+    for (let i = 0; i < raw.length; i++) {
+      seed = (seed + raw.charCodeAt(i)) & 0x7fffffff;
+    }
+    for (let i = 0; i < REPHRASE_PATTERNS.length; i++) {
+      const pat = REPHRASE_PATTERNS[i];
+      pat.lastIndex = 0;
+      result = result.replace(pat, (match) => {
+        seed += 1;
+        return pickNiceRephrase(match, seed);
+      });
+    }
+    return result;
+  }
   for (let i = 0; i < BLOCKED_PATTERNS.length; i++) {
-    result = result.replace(BLOCKED_PATTERNS[i], (match) => '#'.repeat(Math.max(4, match.length)));
+    const pat = BLOCKED_PATTERNS[i];
+    pat.lastIndex = 0;
+    result = result.replace(pat, (match) => '#'.repeat(Math.max(4, match.length)));
+  }
+  for (let i = 0; i < REPHRASE_PATTERNS.length; i++) {
+    const pat = REPHRASE_PATTERNS[i];
+    pat.lastIndex = 0;
+    result = result.replace(pat, (match) => '#'.repeat(Math.max(4, match.length)));
   }
   return result;
 }
@@ -790,6 +834,7 @@ export async function inspectAudioFileForSafety(
 
 export interface ChatPrefs {
   chatFilter: boolean;
+  rephraseEnabled: boolean;
   osGifEnabled: boolean;
   osAudioEnabled: boolean;
 }
@@ -803,6 +848,8 @@ export function loadChatPrefs(): ChatPrefs {
       const parsed = JSON.parse(raw) as Partial<ChatPrefs>;
       return {
         chatFilter: parsed.chatFilter !== undefined ? Boolean(parsed.chatFilter) : true,
+        rephraseEnabled:
+          parsed.rephraseEnabled !== undefined ? Boolean(parsed.rephraseEnabled) : true,
         osGifEnabled: parsed.osGifEnabled !== undefined ? Boolean(parsed.osGifEnabled) : true,
         osAudioEnabled: parsed.osAudioEnabled !== undefined ? Boolean(parsed.osAudioEnabled) : true,
       };
@@ -810,7 +857,12 @@ export function loadChatPrefs(): ChatPrefs {
   } catch {
     // ignore storage errors
   }
-  return { chatFilter: true, osGifEnabled: true, osAudioEnabled: true };
+  return {
+    chatFilter: true,
+    rephraseEnabled: true,
+    osGifEnabled: true,
+    osAudioEnabled: true,
+  };
 }
 
 export function saveChatPrefs(prefs: ChatPrefs): void {

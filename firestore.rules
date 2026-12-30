@@ -187,6 +187,8 @@ service cloud.firestore {
           'maxPlayers',
           'permanent',
           'isPublic',
+          'hasPin',
+          'pinHash',
           'createdAt'
         ])
         && data.id is string
@@ -196,7 +198,7 @@ service cloud.firestore {
         && data.name.size() >= 1
         && data.name.size() <= 36
         && data.mode is string
-        && data.mode in ['rp', 'infection']
+        && data.mode in ['rp', 'infection', 'nightshift']
         && data.hostUid is string
         && isValidId(data.hostUid)
         && data.hostUid == request.auth.uid
@@ -204,11 +206,13 @@ service cloud.firestore {
         && data.hostName.size() >= 1
         && data.hostName.size() <= 24
         && data.maxPlayers is number
-        && data.maxPlayers >= 2
+        && data.maxPlayers >= 1
         && data.maxPlayers <= 20
         && data.permanent is bool
         && data.isPublic is bool
         && data.isPublic == true
+        && (!('hasPin' in data) || data.hasPin is bool)
+        && (!('pinHash' in data) || (data.pinHash is string && data.pinHash.size() <= 128))
         && data.createdAt is timestamp;
     }
 
@@ -272,6 +276,10 @@ service cloud.firestore {
           'lastHitByName',
           'chatBubble',
           'chatBubbleUntil',
+          'heldItem',
+          'flashlightOn',
+          'emote',
+          'bodyPose',
           'active',
           'updatedAt'
         ])
@@ -288,14 +296,14 @@ service cloud.firestore {
         && (!('avatarSkin' in data) || (data.avatarSkin is string && data.avatarSkin.size() >= 1 && data.avatarSkin.size() <= 32))
         && (!('workingRp' in data) || data.workingRp is bool)
         && data.x is number
-        && data.x >= -320
-        && data.x <= 320
+        && data.x >= -600
+        && data.x <= 600
         && data.y is number
         && data.y >= 0
-        && data.y <= 20
+        && data.y <= 320
         && data.z is number
-        && data.z >= -320
-        && data.z <= 320
+        && data.z >= -600
+        && data.z <= 600
         && data.yaw is number
         && data.yaw >= -100
         && data.yaw <= 100
@@ -315,6 +323,10 @@ service cloud.firestore {
         && data.chatBubble.size() <= 50
         && data.chatBubbleUntil is number
         && data.chatBubbleUntil >= 0
+        && (!('heldItem' in data) || (data.heldItem is string && data.heldItem.size() <= 32))
+        && (!('flashlightOn' in data) || data.flashlightOn is bool)
+        && (!('emote' in data) || (data.emote is string && data.emote.size() <= 24))
+        && (!('bodyPose' in data) || (data.bodyPose is string && data.bodyPose.size() <= 24))
         && data.active is bool
         && data.updatedAt is timestamp;
     }
@@ -466,6 +478,318 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHotelRoomClaim(data, roomId, roomKey) {
+      return data.keys().hasAll([
+          'roomId',
+          'roomNum',
+          'ownerUid',
+          'ownerName',
+          'locked',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'roomNum',
+          'ownerUid',
+          'ownerName',
+          'locked',
+          'openParty',
+          'guestUids',
+          'suiteNeon',
+          'hasJukebox',
+          'hasArcadeTv',
+          'hasLuxuryBed',
+          'stashCash',
+          'updatedAt'
+        ])
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && roomKey.matches('^([1-9]|[12][0-9]|3[0-3])0[1-5]$')
+        && data.roomNum is number
+        && data.roomNum >= 101
+        && data.roomNum <= 3305
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.ownerName is string
+        && data.ownerName.size() >= 1
+        && data.ownerName.size() <= 24
+        && data.locked is bool
+        && (!('openParty' in data) || data.openParty is bool)
+        && (!('guestUids' in data) || (data.guestUids is list && data.guestUids.size() <= 15))
+        && (!('suiteNeon' in data) || (data.suiteNeon is string && data.suiteNeon.size() <= 24))
+        && (!('hasJukebox' in data) || data.hasJukebox is bool)
+        && (!('hasArcadeTv' in data) || data.hasArcadeTv is bool)
+        && (!('hasLuxuryBed' in data) || data.hasLuxuryBed is bool)
+        && (!('stashCash' in data) || (data.stashCash is number && data.stashCash >= 0 && data.stashCash <= 1000000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServerComment(data, roomId, commentId) {
+      return data.keys().hasAll([
+          'id',
+          'roomId',
+          'authorUid',
+          'authorName',
+          'text',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'roomId',
+          'authorUid',
+          'authorName',
+          'text',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == commentId
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.authorUid is string
+        && isValidId(data.authorUid)
+        && data.authorUid == request.auth.uid
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 24
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidServerRating(data, roomId, raterUid) {
+      return data.keys().hasAll([
+          'roomId',
+          'raterUid',
+          'stars',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'raterUid',
+          'stars',
+          'updatedAt'
+        ])
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.raterUid is string
+        && isValidId(data.raterUid)
+        && data.raterUid == raterUid
+        && data.raterUid == request.auth.uid
+        && data.stars is number
+        && data.stars >= 1
+        && data.stars <= 5
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArcadeScore(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'playerName',
+          'highScore',
+          'bestWave',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'playerName',
+          'highScore',
+          'bestWave',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 24
+        && data.highScore is number
+        && data.highScore >= 0
+        && data.highScore <= 999999
+        && data.bestWave is number
+        && data.bestWave >= 1
+        && data.bestWave <= 999
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomKick(data, roomId, targetUid) {
+      return data.keys().hasAll([
+          'roomId',
+          'targetUid',
+          'targetName',
+          'kickedByUid',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'targetUid',
+          'targetName',
+          'kickedByUid',
+          'createdAt'
+        ])
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.targetUid is string
+        && isValidId(data.targetUid)
+        && data.targetUid == targetUid
+        && data.targetName is string
+        && data.targetName.size() >= 1
+        && data.targetName.size() <= 24
+        && data.kickedByUid is string
+        && isValidId(data.kickedByUid)
+        && data.kickedByUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlayerTransfer(data, roomId, transferId) {
+      return data.keys().hasAll([
+          'id',
+          'roomId',
+          'fromUid',
+          'fromName',
+          'toUid',
+          'toName',
+          'cashAmount',
+          'itemId',
+          'itemQty',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'roomId',
+          'fromUid',
+          'fromName',
+          'toUid',
+          'toName',
+          'cashAmount',
+          'itemId',
+          'itemQty',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == transferId
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.fromUid is string
+        && isValidId(data.fromUid)
+        && data.fromName is string
+        && data.fromName.size() >= 1
+        && data.fromName.size() <= 24
+        && data.toUid is string
+        && isValidId(data.toUid)
+        && data.toUid != data.fromUid
+        && data.toName is string
+        && data.toName.size() >= 1
+        && data.toName.size() <= 24
+        && data.cashAmount is number
+        && data.cashAmount >= 0
+        && data.cashAmount <= 5000
+        && data.itemId is string
+        && data.itemId.size() <= 32
+        && data.itemQty is number
+        && data.itemQty >= 0
+        && data.itemQty <= 5
+        && (data.cashAmount > 0 || (data.itemId.size() > 0 && data.itemQty > 0))
+        && data.status is string
+        && data.status in ['pending', 'accepted', 'declined', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveRoomState(data, roomId, stateKey) {
+      return stateKey in ['nightshift', 'round', 'heist']
+        && data.keys().hasAll([
+          'id',
+          'roomId',
+          'kind',
+          'status',
+          'leaderUid',
+          'leaderName',
+          'startedAtMs',
+          'endsAtMs',
+          'seq',
+          'stateJson',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'roomId',
+          'kind',
+          'status',
+          'leaderUid',
+          'leaderName',
+          'startedAtMs',
+          'endsAtMs',
+          'seq',
+          'stateJson',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.id == stateKey
+        && data.kind == stateKey
+        && data.roomId is string
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.status is string
+        && data.status in ['idle', 'active', 'powerout', 'win', 'lose', 'drilling', 'escape']
+        && data.leaderUid is string
+        && isValidId(data.leaderUid)
+        && data.leaderName is string
+        && data.leaderName.size() >= 1
+        && data.leaderName.size() <= 24
+        && data.startedAtMs is number
+        && data.startedAtMs >= 0
+        && data.endsAtMs is number
+        && data.endsAtMs >= 0
+        && data.seq is number
+        && data.seq >= 0
+        && data.stateJson is string
+        && data.stateJson.size() <= 4000
+        && data.updatedByUid is string
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    match /arcadeScores/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().highScore >= 0;
+      allow create: if isVerifiedUser()
+        && isNotModeratedOut()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidArcadeScore(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isNotModeratedOut()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidArcadeScore(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().highScore >= existing().highScore
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName',
+          'highScore',
+          'bestWave',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && (isOwner(userId) || isOwnerAdmin()) && isValidId(userId);
+    }
+
     match /userSaves/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
@@ -569,11 +893,54 @@ service cloud.firestore {
         && isValidId(roomId)
         && isValidOnlineRoom(incoming(), roomId)
         && incoming().createdAt == request.time;
-      allow update: if false;
+      allow update: if isVerifiedUser()
+        && isNotModeratedOut()
+        && isValidId(roomId)
+        && existing().permanent == false
+        && (existing().hostUid == request.auth.uid || isOwnerAdmin())
+        && incoming().keys().hasOnly([
+          'id',
+          'name',
+          'mode',
+          'hostUid',
+          'hostName',
+          'maxPlayers',
+          'permanent',
+          'isPublic',
+          'hasPin',
+          'pinHash',
+          'createdAt'
+        ])
+        && incoming().id == existing().id
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName is string
+        && incoming().hostName.size() >= 1
+        && incoming().hostName.size() <= 24
+        && incoming().maxPlayers is number
+        && incoming().maxPlayers >= 1
+        && incoming().maxPlayers <= 20
+        && incoming().permanent == existing().permanent
+        && incoming().isPublic == true
+        && incoming().createdAt == existing().createdAt
+        && incoming().mode is string
+        && incoming().mode in ['rp', 'infection', 'nightshift']
+        && incoming().name is string
+        && incoming().name.size() >= 1
+        && incoming().name.size() <= 36
+        && (!('hasPin' in incoming()) || incoming().hasPin is bool)
+        && (!('pinHash' in incoming()) || (incoming().pinHash is string && incoming().pinHash.size() <= 128))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'mode',
+          'hostName',
+          'maxPlayers',
+          'hasPin',
+          'pinHash'
+        ]);
       allow delete: if isVerifiedUser()
         && isValidId(roomId)
-        && existing().hostUid == request.auth.uid
-        && existing().permanent == false;
+        && existing().permanent == false
+        && (existing().hostUid == request.auth.uid || isOwnerAdmin());
 
       match /players/{playerId} {
         allow get: if isSignedIn()
@@ -617,6 +984,10 @@ service cloud.firestore {
                     'driving',
                     'chatBubble',
                     'chatBubbleUntil',
+                    'heldItem',
+                    'flashlightOn',
+                    'emote',
+                    'bodyPose',
                     'active',
                     'updatedAt'
                   ])
@@ -638,6 +1009,10 @@ service cloud.firestore {
                     'lastHitByName',
                     'chatBubble',
                     'chatBubbleUntil',
+                    'heldItem',
+                    'flashlightOn',
+                    'emote',
+                    'bodyPose',
                     'active',
                     'updatedAt'
                   ])
@@ -650,11 +1025,12 @@ service cloud.firestore {
                     'alive',
                     'workingRp',
                     'driving',
+                    'bodyPose',
                     'lastHitByUid',
                     'lastHitByName',
                     'updatedAt'
                   ])
-                  && get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.mode == 'rp'
+                  && get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.mode in ['rp', 'nightshift']
                   && incoming().hp == 0
                   && incoming().alive == false
                   && incoming().workingRp == false
@@ -686,6 +1062,20 @@ service cloud.firestore {
               && incoming().hp >= 0
               && incoming().alive == (incoming().hp > 0)
             )
+            || (
+              !isOwner(playerId)
+              && get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.mode == 'nightshift'
+              && existing().bodyPose == 'downed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'hp',
+                'alive',
+                'bodyPose',
+                'updatedAt'
+              ])
+              && incoming().hp == 60
+              && incoming().alive == true
+              && incoming().bodyPose == 'stand'
+            )
           );
         allow delete: if isVerifiedUser()
           && isOwner(playerId)
@@ -714,6 +1104,237 @@ service cloud.firestore {
           && isValidId(roomId)
           && isValidId(messageId)
           && existing().senderUid == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(commentId)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(commentId)
+          && isValidServerComment(incoming(), roomId, commentId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(commentId)
+          && existing().authorUid == request.auth.uid
+          && isValidServerComment(incoming(), roomId, commentId)
+          && incoming().id == existing().id
+          && incoming().roomId == existing().roomId
+          && incoming().authorUid == existing().authorUid
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['authorName'])
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(commentId)
+          && (existing().authorUid == request.auth.uid || isOwnerAdmin());
+      }
+
+      match /hotelRooms/{roomKey} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(roomKey)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(roomKey)
+          && isValidHotelRoomClaim(incoming(), roomId, roomKey)
+          && incoming().ownerUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(roomKey)
+          && isValidHotelRoomClaim(incoming(), roomId, roomKey)
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().roomNum == existing().roomNum
+          && incoming().roomId == existing().roomId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerName',
+            'locked',
+            'openParty',
+            'guestUids',
+            'suiteNeon',
+            'hasJukebox',
+            'hasArcadeTv',
+            'hasLuxuryBed',
+            'stashCash',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(roomKey)
+          && (existing().ownerUid == request.auth.uid || isOwnerAdmin());
+      }
+
+      match /ratings/{raterUid} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(raterUid)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isOwner(raterUid)
+          && isValidId(roomId)
+          && isValidId(raterUid)
+          && isValidServerRating(incoming(), roomId, raterUid)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isOwner(raterUid)
+          && isValidId(roomId)
+          && isValidId(raterUid)
+          && isValidServerRating(incoming(), roomId, raterUid)
+          && incoming().roomId == existing().roomId
+          && incoming().raterUid == existing().raterUid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'updatedAt'])
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(raterUid)
+          && (isOwner(raterUid) || isOwnerAdmin());
+      }
+
+      match /kicks/{targetUid} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(targetUid)
+          && (
+            isOwner(targetUid)
+            || isOwnerAdmin()
+            || get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.hostUid == request.auth.uid
+          );
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && (
+            isOwnerAdmin()
+            || get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.hostUid == request.auth.uid
+          );
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(targetUid)
+          && isValidRoomKick(incoming(), roomId, targetUid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId))
+          && (
+            get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.hostUid == request.auth.uid
+            || isOwnerAdmin()
+          );
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(targetUid)
+          && (
+            isOwnerAdmin()
+            || get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.hostUid == request.auth.uid
+          );
+      }
+
+      match /transfers/{transferId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(transferId)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(transferId)
+          && isValidPlayerTransfer(incoming(), roomId, transferId)
+          && incoming().fromUid == request.auth.uid
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidId(transferId)
+          && isValidPlayerTransfer(incoming(), roomId, transferId)
+          && existing().status == 'pending'
+          && incoming().id == existing().id
+          && incoming().roomId == existing().roomId
+          && incoming().fromUid == existing().fromUid
+          && incoming().toUid == existing().toUid
+          && incoming().cashAmount == existing().cashAmount
+          && incoming().itemId == existing().itemId
+          && incoming().itemQty == existing().itemQty
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && (
+            (existing().toUid == request.auth.uid && incoming().status in ['accepted', 'declined'])
+            || (existing().fromUid == request.auth.uid && incoming().status == 'cancelled')
+          )
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(transferId)
+          && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isOwnerAdmin());
+      }
+
+      match /liveState/{stateKey} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && stateKey in ['nightshift', 'round', 'heist']
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && existing().roomId == roomId
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidLiveRoomState(incoming(), roomId, stateKey)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow update: if isVerifiedUser()
+          && isNotModeratedOut()
+          && isValidId(roomId)
+          && isValidLiveRoomState(incoming(), roomId, stateKey)
+          && incoming().id == existing().id
+          && incoming().kind == existing().kind
+          && incoming().roomId == existing().roomId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomId));
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && stateKey in ['nightshift', 'round', 'heist']
+          && (
+            isOwnerAdmin()
+            || get(/databases/$(database)/documents/onlineRooms/$(roomId)).data.hostUid == request.auth.uid
+          );
       }
     }
   }

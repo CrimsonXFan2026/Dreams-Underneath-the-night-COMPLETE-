@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Car, CheckCircle2, Compass, Globe, UserCheck, Volume2, VolumeX, X } from 'lucide-react';
+import { BookOpen, Car, CheckCircle2, Compass, Globe, KeyRound, UserCheck, Volume2, VolumeX, X } from 'lucide-react';
 import OptionsExtrasModals from './OptionsExtrasModals';
+import PWAInstallButton from './PWAInstallButton';
 import { User } from '../firebase';
+import {
+  MillenniumState,
+  loadMillenniumState,
+  subscribeMillenniumState,
+} from '../game/millenniumCatalog';
+import { isOwnerAccount } from '../game/moderationSync';
 import {
   ASSETS,
   AnimatronicId,
@@ -52,6 +59,12 @@ export default function TitleScreen({
   openOptionsNonce = 0,
 }: TitleScreenProps) {
   const [modal, setModal] = useState<'none' | 'options' | 'extras' | 'controls' | 'freeroam'>('none');
+  const [millenniumSt, setMillenniumSt] = useState<MillenniumState>(() => loadMillenniumState());
+
+  useEffect(() => {
+    setMillenniumSt(loadMillenniumState());
+    return subscribeMillenniumState(setMillenniumSt);
+  }, []);
 
   useEffect(() => {
     if (openExtrasNonce > 0) {
@@ -66,6 +79,15 @@ export default function TitleScreen({
   }, [openOptionsNonce]);
 
   const canContinue = progress.highestNight > 1;
+  const activeModifierLabels = [
+    modifiers.arMask ? 'AR Mask' : null,
+    modifiers.fasterNights ? 'Faster Nights' : null,
+    modifiers.infinitePower ? 'Infinite Power' : null,
+    modifiers.aggressiveFoxy ? 'Aggressive Foxy' : null,
+    modifiers.blackoutShift ? 'Blackout Shift' : null,
+    modifiers.overclockedAi ? 'Overclocked AI' : null,
+  ].filter((x): x is string => Boolean(x));
+  const codexUnlocked = millenniumSt.claimedIds.length + millenniumSt.ownedIds.length;
 
   return (
     <div className="relative h-dvh w-dvw overflow-hidden bg-black">
@@ -82,18 +104,19 @@ export default function TitleScreen({
       )}
       <div className="vhs-static pointer-events-none absolute inset-0 opacity-20" />
 
-      {/* Top-Right Recognized Account Button */}
+      {/* Top-Right Install / Add to Home Screen & Account Controls */}
       <div
-        className="absolute top-3 right-3 z-30 sm:top-4 sm:right-5"
+        className="absolute top-3 right-3 z-30 flex items-center gap-2 sm:top-4 sm:right-5"
         style={{
           top: 'max(0.75rem, env(safe-area-inset-top))',
           right: 'max(0.75rem, env(safe-area-inset-right))',
         }}
       >
+        <PWAInstallButton />
         <button
           type="button"
           onClick={onOpenAccount}
-          className={`flex min-h-[40px] cursor-pointer items-center gap-2 border px-3.5 py-1.5 text-xs font-bold tracking-wider uppercase shadow-lg backdrop-blur-sm transition-colors ${
+          className={`flex min-h-[40px] cursor-pointer items-center gap-2 border px-3.5 py-1.5 text-xs font-bold tracking-wider uppercase shadow-lg transition-colors ${
             user
               ? 'border-emerald-400/75 bg-[#061812]/88 text-emerald-100 hover:bg-emerald-950/80'
               : 'border-sky-400/75 bg-black/82 text-sky-100 hover:bg-sky-950/75'
@@ -188,8 +211,17 @@ export default function TitleScreen({
             onClick={onOpenOwnerPanel}
             className="group mt-0.5 flex min-h-[34px] cursor-pointer items-center gap-2.5 text-left font-display text-base font-semibold tracking-wider text-amber-300/90 uppercase transition-all hover:translate-x-1.5 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-amber-400 sm:text-lg"
           >
-            <BookOpen className="h-4 w-4 shrink-0" />
-            <span className="whitespace-nowrap">Owner Panel</span>
+            {isOwnerAccount(user) ? (
+              <>
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span className="whitespace-nowrap">Owner Panel</span>
+              </>
+            ) : (
+              <>
+                <KeyRound className="h-4 w-4 shrink-0" />
+                <span className="whitespace-nowrap">Codes</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -204,18 +236,35 @@ export default function TitleScreen({
             <span className="whitespace-nowrap">Free Roam</span>
           </button>
 
-          <div className="flex items-center gap-4 text-xs text-stone-400">
-          <button
-            type="button"
-            onClick={() => onUpdateOptions({ ...options, muted: !options.muted })}
-            className="flex min-h-[36px] cursor-pointer items-center gap-1.5 text-stone-300 transition-colors hover:text-amber-300"
-            aria-label={options.muted ? 'Unmute audio' : 'Mute audio'}
-          >
-            {options.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            <span>{options.muted ? 'Sound Off' : 'Sound On'}</span>
-          </button>
-          <span aria-hidden="true">·</span>
-          <span>Nights Cleared: {progress.nightsCleared}/5</span>
+          <div className="flex flex-col gap-0.5 text-xs text-stone-400">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onUpdateOptions({ ...options, muted: !options.muted })}
+                className="flex min-h-[34px] cursor-pointer items-center gap-1.5 text-stone-300 transition-colors hover:text-amber-300"
+                aria-label={options.muted ? 'Unmute audio' : 'Mute audio'}
+              >
+                {options.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                <span>{options.muted ? 'Sound Off' : 'Sound On'}</span>
+              </button>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">Nights {progress.nightsCleared}/5</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[10px] text-stone-400 tabular-nums">
+              <span className="text-sky-300">Codex {codexUnlocked}/1,000</span>
+              {millenniumSt.equippedTitle && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-amber-300">{millenniumSt.equippedTitle}</span>
+                </>
+              )}
+              {activeModifierLabels.length > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-300">{activeModifierLabels.length} Mod(s)</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -235,7 +284,7 @@ export default function TitleScreen({
 
       {/* How To Play Modal */}
       {modal === 'controls' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-3">
           <div className="max-h-[calc(var(--app-h)*0.92)] w-full max-w-lg overflow-y-auto border border-stone-700/80 bg-[#0c0b0d] p-5 text-stone-100 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-stone-800 pb-3">
               <h2 className="font-display text-2xl font-bold tracking-wide uppercase">
@@ -290,7 +339,7 @@ export default function TitleScreen({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))]"
         >
           <div className="max-h-[calc(var(--app-h)*0.92)] w-full max-w-md overflow-y-auto border border-sky-500/60 bg-[#0b0c10] p-5 text-stone-100 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-stone-800 pb-3">
@@ -309,6 +358,12 @@ export default function TitleScreen({
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {activeModifierLabels.length > 0 && (
+              <div className="mb-3 border border-amber-500/40 bg-amber-950/25 px-3 py-1.5 text-[11px] text-amber-200">
+                Active Shift Modifiers: {activeModifierLabels.join(' · ')}
+              </div>
+            )}
 
             <div className="flex flex-col gap-2.5">
               <button
